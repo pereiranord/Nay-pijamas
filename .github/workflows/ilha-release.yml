@@ -1,0 +1,68 @@
+name: Ilha Dinâmica — release
+
+# Publish a version: push a tag like  ilha-dinamica-v0.2.0
+# The release notes come from ilha-dinamica/notes/<version>.md (sections <!-- lang:pt -->, <!-- lang:en -->, <!-- lang:es -->).
+on:
+  push:
+    tags: ["ilha-dinamica-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (e.g. 0.2.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        run: |
+          V="${{ github.event.inputs.version }}"
+          if [ -z "$V" ]; then V="${GITHUB_REF_NAME#ilha-dinamica-v}"; fi
+          IFS=. read -r MA MI PA <<< "${V%%-*}"
+          echo "name=$V" >> "$GITHUB_OUTPUT"
+          echo "code=$(( MA * 10000 + MI * 100 + PA ))" >> "$GITHUB_OUTPUT"
+      - name: Check signing secrets
+        env:
+          KS: ${{ secrets.ILHA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KS" ]; then
+            echo "::error::Add the ILHA_KEYSTORE_BASE64, ILHA_KEYSTORE_PASSWORD, ILHA_KEY_ALIAS and ILHA_KEY_PASSWORD secrets (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: android-actions/setup-android@v3
+      - name: SDK 37.2
+        run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build signed APKs
+        env:
+          ILHA_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          ILHA_KEYSTORE_PASSWORD: ${{ secrets.ILHA_KEYSTORE_PASSWORD }}
+          ILHA_KEY_ALIAS: ${{ secrets.ILHA_KEY_ALIAS }}
+          ILHA_KEY_PASSWORD: ${{ secrets.ILHA_KEY_PASSWORD }}
+          ILHA_VERSION_NAME: ${{ steps.v.outputs.name }}
+          ILHA_VERSION_CODE: ${{ steps.v.outputs.code }}
+        run: ./gradlew --no-daemon assembleGithubRelease bundlePlayRelease
+      - name: Collect files
+        run: |
+          mkdir out
+          cp app/build/outputs/apk/github/release/*.apk "out/ilha-dinamica-${{ steps.v.outputs.name }}-github.apk"
+          cp app/build/outputs/bundle/playRelease/*.aab "out/ilha-dinamica-${{ steps.v.outputs.name }}-play.aab"
+          NOTES="ilha-dinamica/notes/${{ steps.v.outputs.name }}.md"
+          if [ -f "$NOTES" ]; then cp "$NOTES" out/notes.md; else echo "Ilha Dinâmica ${{ steps.v.outputs.name }}" > out/notes.md; fi
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ilha-dinamica-v${{ steps.v.outputs.name }}"
+          gh release create "$TAG" out/*.apk out/*.aab --title "Ilha Dinâmica ${{ steps.v.outputs.name }}" --notes-file out/notes.md --target "${{ github.sha }}" \
+            || gh release upload "$TAG" out/*.apk out/*.aab --clobber

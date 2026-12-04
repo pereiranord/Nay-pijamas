@@ -1,0 +1,297 @@
+package com.pereiranord.ilhadinamica.island
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.RemoteInput
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.Display
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import com.pereiranord.ilhadinamica.data.GestureAction
+import com.pereiranord.ilhadinamica.data.Prefs
+import com.pereiranord.ilhadinamica.data.Settings
+import com.pereiranord.ilhadinamica.data.SliderKind
+import com.pereiranord.ilhadinamica.island.ui.IslandCallbacks
+import com.pereiranord.ilhadinamica.island.ui.IslandMode
+import com.pereiranord.ilhadinamica.island.ui.MediaCmd
+import com.pereiranord.ilhadinamica.island.ui.Swipe
+import com.pereiranord.ilhadinamica.island.ui.BubbleHost
+import com.pereiranord.ilhadinamica.island.ui.MainIslandHost
+import com.pereiranord.ilhadinamica.service.NotificationListener
+import com.pereiranord.ilhadinamica.util.HeadsUp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/**
+ * Runs the island inside a host service: the accessibility service (above the status bar, also on the lock
+ * screen) or, without it, the overlay service (needs "display over other apps").
+ */
+object IslandRuntime {
+    var hostType: Int = 0
+        private set
+    private var host: Context? = null
+    private var main: IslandWindow? = null
+    private var bubble: IslandWindow? = null
+    private var monitor: SystemMonitor? = null
+    private var probe: View? = null
+    private var scope: CoroutineScope? = null
+
+    /** The user is typing a quick reply in the island. */
+    val replying = mutableStateOf(false)
+    /** Current width (dp) and centre (px) of the main island, for placing the side bubble. */
+    val mainWidth = mutableFloatStateOf(0f)
+    val mainCenterPx = mutableFloatStateOf(0f)
+    val mainTopPx = mutableFloatStateOf(0f)
+
+    val running get() = host != null
+    val viaAccessibility get() = hostType == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+
+    val mainWindow get() = main
+    val bubbleWindow get() = bubble
+
+    fun start(service: Context, windowType: Int) {
+        if (host != null) {
+            if (hostType == windowType) return
+            // the accessibility service wins over the overlay service
+            if (hostType == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY) return
+            stop(host!!)
+        }
+        Prefs.init(service)
+        IslandFeedback.init(service)
+        host = service
+        hostType = windowType
+        val ctx = windowContext(service, windowType)
+
+        main = IslandWindow(ctx, windowType) { MainIslandHost() }.also {
+            it.onOutsideTouch = { if (!replying.value) IslandController.setExpanded(false) }
+            it.show()
+        }
+        bubble = IslandWindow(ctx, windowType) { BubbleHost() }.also { it.show() }
+
+        monitor = SystemMonitor(service).also { it.start() }
+        addFullscreenProbe(ctx, windowType)
+        IslandController.updateEnv {
+            it.copy(landscape = service.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        }
+
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { s ->
+            s.launch {
+                Prefs.changes().collect { key ->
+                    IslandController.settingsChanged()
+                    if (key == Settings.hideSystemHeadsUp.key) HeadsUp.apply(service)
+                }
+            }
+        }
+        HeadsUp.apply(service)
+    }
+
+    fun stop(service: Context) {
+        if (host == null) return
+        scope?.cancel(); scope = null
+        monitor?.stop(); monitor = null
+        main?.dismiss(); main = null
+        bubble?.dismiss(); bubble = null
+        probe?.let { v -> runCatching { (v.context.getSystemService(WindowManager::class.java)).removeView(v) } }
+        probe = null
+        HeadsUp.restore(service)
+        host = null
+        hostType = 0
+    }
+
+    fun onConfigurationChanged(cfg: Configuration) {
+        monitor?.onConfigurationChanged(cfg)
+        IslandController.settingsChanged()
+    }
+
+    fun onForegroundApp(pkg: String?) {
+        if (pkg == null) return
+        IslandController.updateEnv { it.copy(foregroundPkg = pkg) }
+    }
+
+    private fun windowContext(service: Context, type: Int): Context {
+        // the accessibility service's own context carries the token its overlay windows need
+        if (type == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY) return service
+        if (Build.VERSION.SDK_INT >= 30) {
+            val display = service.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+            return service.createDisplayContext(display).createWindowContext(type, null)
+        }
+        return service
+    }
+
+    /**
+     * An invisible 1-pixel window that tells whether the status bar is showing: when an app goes full screen
+     * (videos, games) the island can step aside.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun addFullscreenProbe(ctx: Context, type: Int) {
+        val wm = ctx.getSystemService(WindowManager::class.java)
+        val v = View(ctx)
+        val lp = WindowManager.LayoutParams(
+            1, WindowManager.LayoutParams.MATCH_PARENT, type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSPARENT,
+        ).apply { gravity = Gravity.START or Gravity.TOP; title = "IlhaProbe" }
+        if (Build.VERSION.SDK_INT >= 30) {
+            v.setOnApplyWindowInsetsListener { _, insets ->
+                val full = !insets.isVisible(WindowInsets.Type.statusBars())
+                IslandController.updateEnv { it.copy(fullscreen = full) }
+                insets
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            v.setOnSystemUiVisibilityChangeListener { vis ->
+                IslandController.updateEnv { it.copy(fullscreen = (vis and View.SYSTEM_UI_FLAG_FULLSCREEN) != 0) }
+            }
+        }
+        runCatching { wm.addView(v, lp); probe = v }
+    }
+
+    // ------------------------------------------------------------------ what touches do
+
+    val callbacks = object : IslandCallbacks {
+        private val ctx get() = host
+
+        override val doubleTapEnabled: Boolean get() = Settings.gestureDoubleTap.get() != GestureAction.NONE
+
+        private fun item(mode: IslandMode): Ongoing? = when (mode) {
+            is IslandMode.Compact -> mode.item
+            is IslandMode.Expanded -> mode.item
+            else -> null
+        }
+
+        override fun tap(mode: IslandMode) {
+            val c = ctx ?: return
+            IslandFeedback.tick()
+            when (mode) {
+                is IslandMode.Alerting -> when (val a = mode.alert) {
+                    is NotificationAlert -> notifOpen(a)
+                    is EventAlert -> IslandController.dismissAlert()
+                    else -> Unit
+                }
+                is IslandMode.Compact -> IslandActions.run(c, Settings.gestureTap.get(), mode.item)
+                is IslandMode.Expanded -> IslandController.setExpanded(false)
+                IslandMode.Idle -> IslandActions.run(c, Settings.gestureIdleTap.get(), null)
+                IslandMode.Hidden -> Unit
+            }
+        }
+
+        override fun doubleTap(mode: IslandMode) {
+            val c = ctx ?: return
+            IslandActions.run(c, Settings.gestureDoubleTap.get(), item(mode))
+        }
+
+        override fun longPress(mode: IslandMode) {
+            val c = ctx ?: return
+            IslandFeedback.vibrate(2)
+            when (mode) {
+                is IslandMode.Alerting -> (mode.alert as? NotificationAlert)?.let { notifOpen(it) }
+                IslandMode.Idle -> IslandActions.run(c, Settings.gestureIdleLongPress.get(), null)
+                else -> IslandActions.run(c, Settings.gestureLongPress.get(), item(mode))
+            }
+        }
+
+        override fun swipe(mode: IslandMode, dir: Swipe) {
+            val c = ctx ?: return
+            when {
+                mode is IslandMode.Alerting && dir != Swipe.DOWN -> { replying.value = false; main?.setFocusable(false); IslandController.dismissAlert() }
+                dir == Swipe.UP -> IslandController.setExpanded(false)
+                dir == Swipe.DOWN -> IslandController.setExpanded(true)
+                dir == Swipe.LEFT -> IslandActions.run(c, Settings.gestureSwipeLeft.get(), item(mode))
+                dir == Swipe.RIGHT -> IslandActions.run(c, Settings.gestureSwipeRight.get(), item(mode))
+            }
+        }
+
+        override fun media(cmd: MediaCmd) {
+            IslandFeedback.tick()
+            when (cmd) {
+                MediaCmd.PLAY_PAUSE -> MediaTracker.playPause()
+                MediaCmd.NEXT -> MediaTracker.next()
+                MediaCmd.PREVIOUS -> MediaTracker.previous()
+            }
+        }
+
+        override fun seek(ms: Long) = MediaTracker.seekTo(ms)
+
+        override fun notifOpen(n: NotificationAlert) {
+            val c = ctx ?: return
+            n.contentIntent?.let { IslandActions.send(c, it) } ?: IslandActions.launchPackage(c, n.pkg)
+            if (n.autoCancel) NotificationListener.cancel(n.key)
+            IslandController.dismissAlert()
+        }
+
+        override fun notifAction(n: NotificationAlert, a: NotifAction) {
+            val c = ctx ?: return
+            a.intent?.let { IslandActions.send(c, it) }
+            IslandController.dismissAlert()
+        }
+
+        override fun startReply(n: NotificationAlert) {
+            replying.value = true
+            IslandController.holdAlert = true
+            main?.setFocusable(true)
+        }
+
+        override fun sendReply(n: NotificationAlert, text: String) {
+            val c = ctx ?: return
+            val a = n.replyAction ?: return
+            val ri = a.remoteInput ?: return
+            val intent = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+            val results = Bundle().apply { putCharSequence(ri.resultKey, text) }
+            RemoteInput.addResultsToIntent(a.allInputs ?: arrayOf(ri), intent, results)
+            a.intent?.let { IslandActions.send(c, it, intent) }
+            cancelReply()
+            IslandController.dismissAlert()
+        }
+
+        override fun cancelReply() {
+            replying.value = false
+            main?.setFocusable(false)
+            IslandController.holdAlert = false
+        }
+
+        override fun ongoingAction(item: Ongoing, a: NotifAction) {
+            val c = ctx ?: return
+            a.intent?.let { IslandActions.send(c, it) }
+        }
+
+        override fun slider(kind: SliderKind, value: Float) {
+            val c = ctx ?: return
+            IslandActions.setSlider(c, kind, value)
+        }
+
+        override fun sliderValue(kind: SliderKind): Float = ctx?.let { IslandActions.sliderValue(it, kind) } ?: 0.5f
+
+        override fun flashlightOff() {
+            val c = ctx ?: return
+            if (FlashlightControl.isTorchOn || IslandController.hasCard(com.pereiranord.ilhadinamica.data.CardType.FLASHLIGHT)) FlashlightControl.setLevel(c, 0f)
+        }
+
+        override fun shortcut(entry: String) {
+            val c = ctx ?: return
+            IslandController.dismissAlert()
+            if (entry.startsWith("app:")) {
+                IslandActions.launchPackage(c, entry.removePrefix("app:"))
+            } else if (entry.startsWith("tel:")) {
+                val number = entry.substringAfter("|")
+                val canCall = c.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+                IslandActions.start(c, Intent(if (canCall) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+            }
+        }
+    }
+}

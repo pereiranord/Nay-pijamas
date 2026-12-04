@@ -1,0 +1,12 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+captures/
+# signing keys never go into git
+*.jks
+*.keystore
+keystore.properties
+/signing/
