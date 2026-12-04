@@ -173,6 +173,10 @@ private fun LazyListScope.homeTab(update: com.pereiranord.ilhadinamica.update.Up
                     Spacer(Modifier.height(12.dp))
                     GhostButton(stringResource(R.string.home_fix), Modifier.fillMaxWidth()) { nav.push(Route.Permissions(false)) }
                 }
+                if (enabled && ready && !com.pereiranord.ilhadinamica.island.IslandRuntime.running) {
+                    Spacer(Modifier.height(12.dp))
+                    GhostButton(stringResource(R.string.home_diag), Modifier.fillMaxWidth()) { nav.push(Route.Diagnostics) }
+                }
             }
         }
     }
@@ -226,7 +230,7 @@ private fun LazyListScope.homeTab(update: com.pereiranord.ilhadinamica.update.Up
 // ------------------------------------------------------------------ island
 
 private fun LazyListScope.islandTab() {
-    item(key = "ipreview") { IslandPreview(height = 240) }
+    item(key = "ipreview") { IslandPreview(height = 240, effects = true) }
     item(key = "style") {
         val c = LocalIlha.current
         var style by Settings.style.state()

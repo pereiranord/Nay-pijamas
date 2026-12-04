@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -42,26 +44,31 @@ import kotlin.math.sin
 /** The layer behind the floating glass (tab bar, top bar, sheets): the wallpaper plus the scrolling content. */
 val LocalBackdrop = staticCompositionLocalOf<Backdrop> { emptyBackdrop() }
 
-/** Slow aurora behind everything: soft blobs drifting over graphite. This is what the glass refracts. */
+/**
+ * Aurora behind everything: soft blobs over graphite. This is what the glass refracts. It is drawn once and
+ * cached: an animated wallpaper would force every piece of glass to be redrawn on every frame.
+ */
 @Composable
-fun AuroraBackground(modifier: Modifier = Modifier, animate: Boolean = true) {
+@Suppress("UNUSED_PARAMETER")
+fun AuroraBackground(modifier: Modifier = Modifier, animate: Boolean = false) {
     val c = LocalIlha.current
-    val inf = rememberInfiniteTransition(label = "aurora")
-    val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(28_000, easing = LinearEasing)), label = "t")
-    val time = if (animate && !Settings.appReduceMotion.get()) t else 0.15f
-    Canvas(modifier.fillMaxSize().background(c.bg)) {
-        val w = size.width
-        val h = size.height
-        fun blob(color: Color, cx: Float, cy: Float, r: Float) {
-            drawCircle(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), Offset(cx, cy), r), r, Offset(cx, cy))
+    Spacer(
+        modifier.fillMaxSize().drawWithCache {
+            val w = size.width
+            val h = size.height
+            val blobs = listOf(
+                Triple(c.blobA, Offset(w * 0.30f, h * 0.18f), w * 0.85f),
+                Triple(c.blobB, Offset(w * 0.90f, h * 0.45f), w * 0.75f),
+                Triple(c.blobC, Offset(w * 0.25f, h * 0.88f), w * 0.8f),
+            ).map { (color, o, r) -> Triple(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), o, r), o, r) }
+            val vignette = Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = 0.55f)), startY = h * 0.55f, endY = h)
+            onDrawBehind {
+                drawRect(c.bg)
+                blobs.forEach { (b, o, r) -> drawCircle(b, r, o) }
+                drawRect(vignette)
+            }
         }
-        val a = time * 2 * PI.toFloat()
-        blob(c.blobA, w * (0.22f + 0.10f * sin(a)), h * (0.16f + 0.05f * cos(a * 1.3f)), w * 0.85f)
-        blob(c.blobB, w * (0.86f + 0.08f * cos(a)), h * (0.42f + 0.07f * sin(a * 0.8f)), w * 0.75f)
-        blob(c.blobC, w * (0.30f + 0.12f * cos(a * 0.7f)), h * (0.86f + 0.04f * sin(a)), w * 0.8f)
-        // fine vignette keeps the edges calm
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = 0.55f)), startY = h * 0.55f, endY = h))
-    }
+    )
 }
 
 /**

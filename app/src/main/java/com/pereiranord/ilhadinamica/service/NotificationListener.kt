@@ -34,26 +34,37 @@ import java.util.concurrent.Executors
  */
 class NotificationListener : NotificationListenerService() {
     private val io = Executors.newSingleThreadExecutor()
+    /** Notifications are parsed off the main thread (icons, pictures), in arrival order. */
+    private val worker = Executors.newSingleThreadExecutor()
     private val iconCache = HashMap<String, Bitmap?>()
     private val labelCache = HashMap<String, String>()
 
     override fun onListenerConnected() {
+        com.pereiranord.ilhadinamica.util.Diag.log("leitor de notificações conectado")
         Prefs.init(this)
         connected = true
         instance = this
         MediaTracker.start(this, ComponentName(this, NotificationListener::class.java))
-        runCatching { activeNotifications?.forEach { handle(it, initial = true) } }
+        val list = runCatching { activeNotifications?.toList() }.getOrNull().orEmpty()
+        worker.execute { list.forEach { sbn -> com.pereiranord.ilhadinamica.util.Diag.guard("notificação inicial") { handle(sbn, initial = true) } } }
     }
 
     override fun onListenerDisconnected() {
+        com.pereiranord.ilhadinamica.util.Diag.log("leitor de notificações desconectado")
         connected = false
         instance = null
         MediaTracker.stop()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn, initial = false)
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        worker.execute { com.pereiranord.ilhadinamica.util.Diag.guard("notificação") { handle(sbn, initial = false) } }
+    }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        worker.execute { removed(sbn) }
+    }
+
+    private fun removed(sbn: StatusBarNotification) {
         IslandController.dismissNotification(sbn.key)
         IslandController.removeOngoingWhere { o ->
             when (o) {

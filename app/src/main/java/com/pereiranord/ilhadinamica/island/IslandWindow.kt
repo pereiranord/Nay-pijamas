@@ -72,7 +72,19 @@ class IslandWindow(
         if (Build.VERSION.SDK_INT >= 30) a.fitInsetsTypes = 0
         a.title = "IlhaDinamica"
         window.attributes = a
+        // The island window sits over the status bar and the camera: it must not take their insets as padding,
+        // or the content is pushed out of this small window and nothing shows.
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.decorView.setOnApplyWindowInsetsListener { _, i ->
+            @Suppress("DEPRECATION")
+            if (Build.VERSION.SDK_INT >= 30) android.view.WindowInsets.CONSUMED else i.consumeSystemWindowInsets()
+        }
         window.decorView.setPadding(0, 0, 0, 0)
+        @Suppress("DEPRECATION")
+        run {
+            window.statusBarColor = 0
+            window.navigationBarColor = 0
+        }
         window.decorView.setOnTouchListener { _, ev ->
             if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE) onOutsideTouch?.invoke()
             false
@@ -83,7 +95,12 @@ class IslandWindow(
         if (shown) return
         shown = true
         runCatching { dialog.show() }
+            .onSuccess { com.pereiranord.ilhadinamica.util.Diag.log("janela da ilha aberta (tipo $windowType)") }
+            .onFailure { shown = false; com.pereiranord.ilhadinamica.util.Diag.error("abrir janela", it) }
     }
+
+    val isShown get() = shown
+    val bounds get() = window.attributes.let { "${it.x},${it.y} ${it.width}x${it.height} alpha=${it.alpha}" }
 
     fun dismiss() {
         if (!shown) return
@@ -103,7 +120,7 @@ class IslandWindow(
         a.height = nh
         a.x = nx
         a.y = top
-        runCatching { window.attributes = a }
+        runCatching { window.attributes = a }.onFailure { com.pereiranord.ilhadinamica.util.Diag.error("mover janela", it) }
     }
 
     /** Window background: [color] ARGB, rounded by [cornerPx], blurring what is behind by [blurPx] (0 = none). */

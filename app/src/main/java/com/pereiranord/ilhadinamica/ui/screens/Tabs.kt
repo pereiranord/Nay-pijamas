@@ -442,6 +442,8 @@ fun LazyListScope.settingsTab() {
         SettingsGroup {
             NavRow(stringResource(R.string.perm_title), stringResource(R.string.perm_short), Icons.Rounded.Security) { nav.push(Route.Permissions(false)) }
             RowDivider()
+            NavRow(stringResource(R.string.diag), stringResource(R.string.diag_d), Icons.Rounded.Info, Color(0xFFFFC46B)) { nav.push(Route.Diagnostics) }
+            RowDivider()
             NavRow(stringResource(R.string.perm_battery), stringResource(R.string.perm_battery_d), Icons.Rounded.BatteryChargingFull, Color(0xFF5EE6A8)) {
                 Perms.start(ctx, Perms.batteryIntent())
             }

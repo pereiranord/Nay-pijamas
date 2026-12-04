@@ -29,9 +29,8 @@ import kotlin.math.sin
 @Composable
 fun IslandEffectLayer(effect: IslandEffect, color: Color, key: String) {
     if (effect == IslandEffect.NONE) return
-    val inf = rememberInfiniteTransition(label = "fx")
-    val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "t")
-    val breathe by inf.animateFloat(0.35f, 1f, infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b")
+    val t = loopFloat(true, 0f, 1f, 3200)
+    val breathe = loopFloat(true, 0.35f, 1f, 1600, reverse = true, easing = FastOutSlowInEasing)
     Canvas(Modifier.fillMaxSize()) {
         val r = CornerRadius(size.height.coerceAtMost(size.width) / 2f)
         when (effect) {
@@ -108,4 +107,27 @@ fun EntryFlash(color: Color, key: String) {
             )
         )
     }
+}
+
+
+/** True inside the in-app previews: looping animations stand still there so the app stays smooth. */
+val LocalFreezeMotion = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/**
+ * A looping value that only runs while [active] (and not in a frozen preview). When stopped it returns [from]
+ * and costs nothing: no frame is drawn.
+ */
+@Composable
+fun loopFloat(
+    active: Boolean,
+    from: Float,
+    to: Float,
+    durationMs: Int,
+    reverse: Boolean = false,
+    easing: androidx.compose.animation.core.Easing = LinearEasing,
+): Float {
+    if (!active || LocalFreezeMotion.current) return if (reverse) to else from
+    val inf = rememberInfiniteTransition(label = "loop")
+    val v by inf.animateFloat(from, to, infiniteRepeatable(tween(durationMs, easing = easing), if (reverse) RepeatMode.Reverse else RepeatMode.Restart), label = "v")
+    return v
 }

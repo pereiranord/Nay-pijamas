@@ -115,8 +115,10 @@ import kotlin.math.sin
 fun IdleContent(look: IslandLook, env: Environment) {
     if (!look.batteryRing && !(look.privacyDot && (env.cameraInUse || env.micInUse))) return
     val level by animateFloatAsState(env.batteryLevel / 100f, tween(900), label = "ring")
-    val pulse = rememberInfiniteTransition(label = "pulse")
-    val glow by pulse.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "glow")
+    val glow = loopFloat(
+        active = (look.privacyDot && (env.cameraInUse || env.micInUse)) || (look.batteryRing && env.charging),
+        from = 0.55f, to = 1f, durationMs = 1100, reverse = true, easing = androidx.compose.animation.core.FastOutSlowInEasing,
+    )
     Canvas(Modifier.fillMaxSize()) {
         if (look.batteryRing) {
             val stroke = look.batteryRingWidth.dp.toPx()
@@ -305,8 +307,7 @@ private fun fmt(ms: Long): String = DateUtils.formatElapsedTime(ms / 1000)
 @Composable
 private fun PlayerBackdrop(kind: PlayerBackground, m: MediaOngoing, a: Color, b: Color, playing: Boolean) {
     if (kind == PlayerBackground.NONE) return
-    val inf = rememberInfiniteTransition(label = "bg")
-    val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(if (playing) 6000 else 30000, easing = LinearEasing)), label = "t")
+    val t = loopFloat(playing && kind != PlayerBackground.COVER, 0f, 1f, 6000)
     when (kind) {
         PlayerBackground.COVER -> m.art?.let {
             Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.32f)
@@ -435,8 +436,7 @@ private fun NavigationCard(n: NavigationOngoing, look: IslandLook) {
 private fun ChargingCard(c: ChargingOngoing, look: IslandLook) {
     val green = Color(0xFF5EE6A8)
     val level by animateFloatAsState(c.level / 100f, tween(1200), label = "lvl")
-    val inf = rememberInfiniteTransition(label = "liquid")
-    val phase by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "ph")
+    val phase = loopFloat(!c.full, 0f, 1f, 2400)
     val ctx = LocalContext.current
     val remaining = remember(c.level) {
         if (android.os.Build.VERSION.SDK_INT >= 28) ctx.getSystemService(android.os.BatteryManager::class.java).computeChargeTimeRemaining() else -1L
@@ -676,8 +676,7 @@ fun BitmapImage(b: Bitmap, size: Dp, shape: Shape) {
 
 @Composable
 fun Cover(art: Bitmap?, size: Dp, shape: Shape, rotating: Boolean, accent: Color) {
-    val inf = rememberInfiniteTransition(label = "spin")
-    val angle by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "a")
+    val angle = loopFloat(rotating, 0f, 360f, 9000)
     val mod = Modifier.size(size).then(if (rotating) Modifier.rotate(angle) else Modifier)
     val sh = if (rotating) CircleShape else shape
     if (art != null) {
@@ -692,8 +691,7 @@ fun Cover(art: Bitmap?, size: Dp, shape: Shape, rotating: Boolean, accent: Color
 
 @Composable
 fun Equalizer(playing: Boolean, color: Color, modifier: Modifier) {
-    val inf = rememberInfiniteTransition(label = "eq")
-    val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "t")
+    val t = loopFloat(playing, 0f, 1f, 900)
     Canvas(modifier) {
         val bars = 4
         val gap = size.width / (bars * 2f)
@@ -708,8 +706,7 @@ fun Equalizer(playing: Boolean, color: Color, modifier: Modifier) {
 
 @Composable
 fun ProgressRing(p: Float?, color: Color, modifier: Modifier, icon: ImageVector? = null) {
-    val inf = rememberInfiniteTransition(label = "ring")
-    val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "s")
+    val spin = loopFloat(p == null, 0f, 360f, 1100)
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val s = size.minDimension * 0.14f
@@ -725,8 +722,7 @@ fun ProgressRing(p: Float?, color: Color, modifier: Modifier, icon: ImageVector?
 
 @Composable
 private fun IndeterminateBar(color: Color) {
-    val inf = rememberInfiniteTransition(label = "ind")
-    val x by inf.animateFloat(-0.4f, 1.1f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "x")
+    val x = loopFloat(true, -0.4f, 1.1f, 1300)
     Canvas(Modifier.fillMaxWidth().height(6.dp)) {
         val r = CornerRadius(size.height / 2)
         drawRoundRect(color.copy(alpha = 0.18f), cornerRadius = r)

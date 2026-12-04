@@ -613,3 +613,72 @@ Jetpack Compose, AndroidX, CameraX — Apache License 2.0
 ZXing — Apache License 2.0
 Kotlin — Apache License 2.0
 Material Symbols icons — Apache License 2.0"""
+
+// ------------------------------------------------------------------ diagnostics
+
+@Composable
+fun DiagnosticsScreen() {
+    val c = LocalIlha.current
+    val ctx = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); tick++ } }
+    val report = remember(tick) { diagnosticsReport(ctx) }
+    val crash = remember(tick) { com.pereiranord.ilhadinamica.util.Diag.lastCrash() }
+    GlassScaffold(stringResource(R.string.diag), subtitle = stringResource(R.string.diag_d)) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GhostButton(stringResource(R.string.diag_restart), Modifier.weight(1f), Icons.Rounded.Sync) {
+                    com.pereiranord.ilhadinamica.island.IslandRuntime.restart(ctx)
+                }
+                PrimaryButton(stringResource(R.string.copy), Modifier.weight(1f)) {
+                    val all = report + "\n\n--- log ---\n" + com.pereiranord.ilhadinamica.util.Diag.dump() + (crash?.let { "\n\n--- crash ---\n$it" } ?: "")
+                    ctx.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Ilha", all))
+                    Toast.makeText(ctx, R.string.copied, Toast.LENGTH_SHORT).show()
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            GlassPanel(Modifier.fillMaxWidth(), radius = 22.dp) {
+                Text(report, style = MaterialTheme.typography.bodySmall, color = c.fg2, modifier = Modifier.padding(16.dp))
+            }
+            if (crash != null) {
+                SectionTitle(stringResource(R.string.diag_crash))
+                GlassPanel(Modifier.fillMaxWidth(), radius = 22.dp, tint = c.danger.copy(alpha = 0.12f)) {
+                    Text(crash.take(3000), style = MaterialTheme.typography.bodySmall, color = c.fg2, modifier = Modifier.padding(16.dp))
+                }
+            }
+            SectionTitle(stringResource(R.string.diag_log))
+            GlassPanel(Modifier.fillMaxWidth(), radius = 22.dp) {
+                Text(com.pereiranord.ilhadinamica.util.Diag.dump().lines().takeLast(60).reversed().joinToString("\n").ifBlank { "—" },
+                    style = MaterialTheme.typography.bodySmall, color = c.fg2, modifier = Modifier.padding(16.dp))
+            }
+        }
+    }
+}
+
+fun diagnosticsReport(ctx: android.content.Context): String {
+    val rt = com.pereiranord.ilhadinamica.island.IslandRuntime
+    val env = IslandController.env.value
+    val win = rt.mainWindow
+    val pm = ctx.packageManager
+    val installer = runCatching {
+        if (Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(ctx.packageName).installingPackageName
+        else @Suppress("DEPRECATION") pm.getInstallerPackageName(ctx.packageName)
+    }.getOrNull()
+    return buildString {
+        appendLine("Versão ${BuildConfig.VERSION_NAME} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}")
+        appendLine("Instalado por: ${installer ?: "desconhecido"}")
+        appendLine("Ilha ligada: ${Settings.enabled.get()}")
+        appendLine("Sobreposição: ${com.pereiranord.ilhadinamica.util.Perms.overlay(ctx)} · Notificações: ${com.pereiranord.ilhadinamica.util.Perms.notificationAccess(ctx)} · Acessibilidade: ${com.pereiranord.ilhadinamica.util.Perms.accessibility(ctx)}")
+        appendLine("Configurações restritas liberadas: ${com.pereiranord.ilhadinamica.util.Restricted.allowed(ctx)?.toString() ?: "?"}")
+        appendLine("Motor: " + when {
+            !rt.running -> "PARADO"
+            rt.viaAccessibility -> "rodando (acessibilidade)"
+            else -> "rodando (sobreposição)"
+        })
+        appendLine("Janela: ${if (win?.isShown == true) "aberta " + win.bounds else "fechada"}")
+        appendLine("Modo: ${rt.lastMode} · motivo se escondida: ${com.pereiranord.ilhadinamica.island.ui.hiddenReason(env, IslandController.hiddenUntil.value)}")
+        appendLine("Ambiente: tela ligada=${env.screenOn} bloqueado=${env.locked} tela cheia=${env.fullscreen} horizontal=${env.landscape} app=${env.foregroundPkg ?: "-"}")
+        appendLine("Desfoque entre janelas: ${win?.crossWindowBlur ?: false} · detector de tela cheia desativado: ${rt.probeUnreliable}")
+        append("Posição salva: x=${Settings.offsetX.get()} y=${Settings.offsetY.get()} ${Settings.width.get()}x${Settings.height.get()}")
+    }
+}

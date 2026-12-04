@@ -91,6 +91,11 @@ private fun MainIslandBody() {
     val economy = IslandController.economyActive(env)
 
     val mode = resolveMode(ongoing, alert, expanded, selected, hiddenUntil, env, look, replying, ctx.packageName)
+    val modeName = mode::class.simpleName ?: "?"
+    LaunchedEffect(modeName) {
+        IslandRuntime.lastMode = modeName
+        com.pereiranord.ilhadinamica.util.Diag.log("ilha: $modeName" + if (mode is IslandMode.Hidden) " (" + hiddenReason(env, hiddenUntil) + ")" else "")
+    }
     val landscape = env.landscape
     val screenW = cfg.screenWidthDp.toFloat()
     val target = IslandGeometry.target(mode, look, screenW).let { if (landscape) it.copy(top = 6f) else it }
@@ -207,3 +212,15 @@ private fun BubbleBody() {
         bubble = true,
     )
 }
+
+/** Why the island is hidden right now, for the diagnostics screen. */
+fun hiddenReason(env: Environment, hiddenUntil: Long): String = buildList {
+    if (!Settings.enabled.get()) add("desligada")
+    if (hiddenUntil > System.currentTimeMillis()) add("escondida por gesto")
+    if (!env.screenOn) add("tela apagada")
+    if (env.fullscreen && Settings.hideFullscreen.get()) add("tela cheia")
+    if (env.landscape && !Settings.rotateWithDevice.get()) add("horizontal")
+    if (env.locked && !Settings.showOnLockscreen.get()) add("bloqueado")
+    if (env.foregroundPkg != null && env.foregroundPkg in Settings.hiddenInApps.get()) add("app escondido: ${env.foregroundPkg}")
+    if (Settings.collapsedMode.get() == CollapsedMode.HIDDEN) add("modo parada = escondida")
+}.joinToString(", ").ifEmpty { "nada" }

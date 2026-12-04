@@ -25,8 +25,8 @@ android {
         applicationId = "com.pereiranord.ilhadinamica"
         minSdk = 26
         targetSdk = 36
-        versionCode = System.getenv("ILHA_VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = System.getenv("ILHA_VERSION_NAME") ?: "0.1.0"
+        versionCode = System.getenv("ILHA_VERSION_CODE")?.toIntOrNull() ?: 101
+        versionName = System.getenv("ILHA_VERSION_NAME") ?: "0.1.1"
         // GitHub repository that hosts the releases the updater looks at, and the tag prefix that
         // marks this app's releases (the repository also holds other projects' releases).
         buildConfigField("String", "UPDATE_REPO", "\"pereiranord/Nay-pijamas\"")

@@ -47,6 +47,7 @@ sealed interface Route {
     data object Player : Route
     data object Shortcuts : Route
     data object About : Route
+    data object Diagnostics : Route
 }
 
 class Nav(initial: Route) {
@@ -101,6 +102,7 @@ fun AppRoot() {
                     Route.Player -> PlayerScreen()
                     Route.Shortcuts -> ShortcutsScreen()
                     Route.About -> AboutScreen()
+                    Route.Diagnostics -> com.pereiranord.ilhadinamica.ui.screens.DiagnosticsScreen()
                 }
             }
         }

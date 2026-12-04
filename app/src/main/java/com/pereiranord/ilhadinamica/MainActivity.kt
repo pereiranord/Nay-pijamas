@@ -31,5 +31,6 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // the island keeps running in the background once the permissions are there
         IslandOverlayService.startIfAllowed(this)
+        window.decorView.postDelayed({ com.pereiranord.ilhadinamica.island.IslandRuntime.sanityCheckFullscreen() }, 800)
     }
 }

@@ -265,8 +265,28 @@ fun PermissionsScreen(onboarding: Boolean) {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     var tick by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
     var showA11y by remember { mutableStateOf(false) }
+    // Android 13+ "restricted settings" (apps installed from a file): guide the user once, then open the
+    // screen they wanted automatically when they come back.
+    var pending by remember { mutableStateOf<android.content.Intent?>(null) }
+    // 0 = nothing, 1 = explained and opened the setting (user sees Android's warning), 2 = sent to App info
+    var stage by remember { mutableIntStateOf(0) }
+    var showGuide by remember { mutableStateOf(0) }
+    fun openRestricted(i: android.content.Intent) {
+        if (com.pereiranord.ilhadinamica.util.Restricted.needsGuide(ctx)) { pending = i; showGuide = 1 }
+        else Perms.start(ctx, i)
+    }
+    LifecycleResumeEffect(Unit) {
+        tick++
+        val p = pending
+        val allowed = com.pereiranord.ilhadinamica.util.Restricted.allowed(ctx)
+        if (p != null) when {
+            stage == 1 && allowed != true -> showGuide = 2
+            stage >= 1 && allowed == true -> { pending = null; stage = 0; Perms.start(ctx, p) }
+            stage == 2 && allowed == null -> { pending = null; stage = 0; Perms.start(ctx, p) }
+        }
+        onPauseOrDispose { }
+    }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     val btLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
 
@@ -276,7 +296,7 @@ fun PermissionsScreen(onboarding: Boolean) {
                 Perms.start(ctx, Perms.overlayIntent(ctx))
             })
             add(PermItem(Icons.Rounded.Notifications, Color(0xFFFFC46B), R.string.perm_notif, R.string.perm_notif_d, true, Perms.notificationAccess(ctx)) {
-                Perms.start(ctx, Perms.notificationAccessIntent(ctx))
+                openRestricted(Perms.notificationAccessIntent(ctx))
             })
             if (Build.VERSION.SDK_INT >= 33) add(PermItem(Icons.Rounded.NotificationsActive, Color(0xFFB79CFF), R.string.perm_post, R.string.perm_post_d, false, Perms.postNotifications(ctx)) {
                 notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -305,8 +325,28 @@ fun PermissionsScreen(onboarding: Boolean) {
                 text = stringResource(R.string.a11y_disclosure_text),
                 confirm = stringResource(R.string.agree_continue),
                 dismiss = stringResource(R.string.not_now),
-                onConfirm = { showA11y = false; Perms.start(ctx, Perms.accessibilityIntent(ctx)) },
+                onConfirm = { showA11y = false; openRestricted(Perms.accessibilityIntent(ctx)) },
                 onDismiss = { showA11y = false },
+            )
+            GlassAlert(
+                visible = showGuide == 1,
+                icon = Icons.Rounded.Lock,
+                title = stringResource(R.string.restricted_title),
+                text = stringResource(R.string.restricted_text1),
+                confirm = stringResource(R.string.restricted_go),
+                dismiss = stringResource(R.string.not_now),
+                onConfirm = { showGuide = 0; stage = 1; pending?.let { Perms.start(ctx, it) } },
+                onDismiss = { showGuide = 0; pending = null; stage = 0 },
+            )
+            GlassAlert(
+                visible = showGuide == 2,
+                icon = Icons.Rounded.Lock,
+                title = stringResource(R.string.restricted_title2),
+                text = stringResource(R.string.restricted_text),
+                confirm = stringResource(R.string.restricted_open),
+                dismiss = stringResource(R.string.not_now),
+                onConfirm = { showGuide = 0; stage = 2; Perms.start(ctx, Perms.appDetailsIntent(ctx)) },
+                onDismiss = { showGuide = 0; pending = null; stage = 0 },
             )
         },
     ) {

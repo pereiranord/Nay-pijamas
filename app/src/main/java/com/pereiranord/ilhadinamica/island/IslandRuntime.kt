@@ -31,6 +31,7 @@ import com.pereiranord.ilhadinamica.island.ui.BubbleHost
 import com.pereiranord.ilhadinamica.island.ui.MainIslandHost
 import com.pereiranord.ilhadinamica.service.NotificationListener
 import com.pereiranord.ilhadinamica.util.HeadsUp
+import com.pereiranord.ilhadinamica.util.Diag
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,6 +60,21 @@ object IslandRuntime {
     val mainTopPx = mutableFloatStateOf(0f)
 
     val running get() = host != null
+
+    /** Set when the probe said "full screen" while our own app (which shows the status bar) was open. */
+    @Volatile var probeUnreliable = false
+
+    /** What the island is showing now (for diagnostics). */
+    @Volatile var lastMode = "-"
+
+    /** Called by our activity on resume: the status bar is visible now, so a "full screen" reading is wrong. */
+    fun sanityCheckFullscreen() {
+        if (IslandController.env.value.fullscreen) {
+            probeUnreliable = true
+            Diag.log("detector de tela cheia não confiável neste celular: desativado")
+            IslandController.updateEnv { it.copy(fullscreen = false) }
+        }
+    }
     val viaAccessibility get() = hostType == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
 
     val mainWindow get() = main
@@ -73,18 +89,21 @@ object IslandRuntime {
         }
         Prefs.init(service)
         IslandFeedback.init(service)
+        Diag.log("iniciando a ilha via " + if (windowType == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY) "acessibilidade" else "sobreposição")
         host = service
         hostType = windowType
-        val ctx = windowContext(service, windowType)
+        val ctx = Diag.guard("contexto da janela") { windowContext(service, windowType) } ?: service
 
-        main = IslandWindow(ctx, windowType) { MainIslandHost() }.also {
-            it.onOutsideTouch = { if (!replying.value) IslandController.setExpanded(false) }
-            it.show()
+        main = Diag.guard("janela principal") {
+            IslandWindow(ctx, windowType) { MainIslandHost() }.also {
+                it.onOutsideTouch = { if (!replying.value) IslandController.setExpanded(false) }
+                it.show()
+            }
         }
-        bubble = IslandWindow(ctx, windowType) { BubbleHost() }.also { it.show() }
+        bubble = Diag.guard("janela da bolha") { IslandWindow(ctx, windowType) { BubbleHost() }.also { it.show() } }
 
-        monitor = SystemMonitor(service).also { it.start() }
-        addFullscreenProbe(ctx, windowType)
+        monitor = Diag.guard("monitor do sistema") { SystemMonitor(service).also { it.start() } }
+        Diag.guard("detector de tela cheia") { addFullscreenProbe(ctx, windowType) }
         IslandController.updateEnv {
             it.copy(landscape = service.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
         }
@@ -98,10 +117,12 @@ object IslandRuntime {
             }
         }
         HeadsUp.apply(service)
+        Diag.log("ilha iniciada")
     }
 
     fun stop(service: Context) {
         if (host == null) return
+        Diag.log("parando a ilha")
         scope?.cancel(); scope = null
         monitor?.stop(); monitor = null
         main?.dismiss(); main = null
@@ -111,6 +132,15 @@ object IslandRuntime {
         HeadsUp.restore(service)
         host = null
         hostType = 0
+    }
+
+    /** Stops and starts the island again (diagnostics button). */
+    fun restart(ctx: Context) {
+        Diag.log("reiniciar pedido pelo usuário")
+        host?.let { stop(it) }
+        val a = com.pereiranord.ilhadinamica.service.IslandAccessibilityService.instance
+        if (a != null) start(a, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
+        else com.pereiranord.ilhadinamica.service.IslandOverlayService.startIfAllowed(ctx)
     }
 
     fun onConfigurationChanged(cfg: Configuration) {
@@ -149,7 +179,11 @@ object IslandRuntime {
         ).apply { gravity = Gravity.START or Gravity.TOP; title = "IlhaProbe" }
         if (Build.VERSION.SDK_INT >= 30) {
             v.setOnApplyWindowInsetsListener { _, insets ->
-                val full = !insets.isVisible(WindowInsets.Type.statusBars())
+                // full screen only when the status bar is really gone: hidden AND taking no space at the top
+                val hidden = !insets.isVisible(WindowInsets.Type.statusBars())
+                val noSpace = insets.getInsets(WindowInsets.Type.statusBars()).top == 0
+                val full = hidden && noSpace && !probeUnreliable
+                if (full != IslandController.env.value.fullscreen) Diag.log("tela cheia = $full")
                 IslandController.updateEnv { it.copy(fullscreen = full) }
                 insets
             }

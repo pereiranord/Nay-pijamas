@@ -96,6 +96,8 @@ fun IslandPreview(
     height: Int = 300,
     fixed: IslandMode? = null,
     cycle: Boolean = true,
+    /** Island effects animate on every frame; only the Island tab shows them, to keep the app smooth. */
+    effects: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val c = LocalIlha.current
@@ -154,18 +156,19 @@ fun IslandPreview(
                 .offset(y = g.top.dp)
                 .size(w.value.coerceAtLeast(0f).dp, h.value.coerceAtLeast(0f).dp)
         ) {
-            if (mode !is IslandMode.Hidden) IslandView(
+            if (mode !is IslandMode.Hidden) androidx.compose.runtime.CompositionLocalProvider(
+                com.pereiranord.ilhadinamica.island.ui.LocalFreezeMotion provides !effects,
+            ) { IslandView(
                 mode = mode,
                 look = look,
                 env = Environment(batteryLevel = 68, charging = true),
                 target = g,
                 corner = r.value,
                 windowGlass = false,
-                economy = false,
+                economy = !effects,
                 callbacks = IslandCallbacks.None,
-            )
+            ) }
         }
     }
 }
 
-@Suppress("unused") private fun keepBg(m: Modifier) = m.background(Color.Transparent)
