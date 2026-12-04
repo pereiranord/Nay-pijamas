@@ -99,6 +99,7 @@ object IslandGeometry {
         val lines = if (n.text.isBlank()) 0 else minOf(3, ((n.text.length / charsPerLine).toInt() + 1))
         var h = 22f + 20f * t + 22f * t + lines * 19f * t + 18f
         if (n.actions.isNotEmpty() && !replying) h += 48f
+        if (n.suggestions.isNotEmpty() && n.replyAction != null && !replying) h += 40f * t.coerceAtLeast(1f)
         if (replying) h += 58f
         return h.coerceAtLeast(84f)
     }

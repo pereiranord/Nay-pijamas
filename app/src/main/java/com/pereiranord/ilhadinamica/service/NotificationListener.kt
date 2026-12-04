@@ -103,7 +103,7 @@ class NotificationListener : NotificationListenerService() {
                     startedAt = if (ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) || n.`when` in 1 until System.currentTimeMillis() && !ringing) n.`when` else 0,
                     ringing = ringing,
                     avatar = avatar,
-                    actions = actions(n),
+                    actions = actions(null, n),
                     contentIntent = n.contentIntent,
                     pkg = sbn.packageName,
                 )
@@ -129,7 +129,7 @@ class NotificationListener : NotificationListenerService() {
                     countDown = countDown,
                     running = true,
                     staticText = null,
-                    actions = actions(n),
+                    actions = actions(null, n),
                     contentIntent = n.contentIntent,
                     pkg = sbn.packageName,
                 )
@@ -142,7 +142,7 @@ class NotificationListener : NotificationListenerService() {
                 ongoingKeys[CardType.TIMER] = sbn.key
                 IslandController.setOngoing(
                     TimerOngoing(title, 0, countDown = true, running = false, staticText = (TIME_TEXT.find(title) ?: TIME_TEXT.find(text))?.value,
-                        actions = actions(n), contentIntent = n.contentIntent, pkg = sbn.packageName)
+                        actions = actions(null, n), contentIntent = n.contentIntent, pkg = sbn.packageName)
                 )
                 return
             }
@@ -188,13 +188,30 @@ class NotificationListener : NotificationListenerService() {
                 appIcon = appIcon(sbn),
                 largeIcon = if (hideContent) null else largeIcon(n),
                 color = if (n.color != 0 && n.color != Notification.COLOR_DEFAULT) Color(n.color) else Color(0xFF8FB8FF),
-                actions = if (hideContent) emptyList() else actions(n),
+                actions = if (hideContent) emptyList() else actions(sbn, n),
                 contentIntent = n.contentIntent,
                 postedAt = sbn.postTime,
                 autoCancel = (n.flags and Notification.FLAG_AUTO_CANCEL) != 0,
                 durationMs = if (delay <= 0) 0 else delay * 1000L,
+                suggestions = if (hideContent) emptyList() else suggestions(sbn, n),
             )
         )
+    }
+
+    /**
+     * One-tap answers for a message: the choices the app ships with its reply action, then the replies
+     * Android suggests for this conversation (Android 10+, worked out on the phone itself).
+     */
+    private fun suggestions(sbn: StatusBarNotification, n: Notification): List<String> {
+        if (!Settings.smartReplies.get()) return emptyList()
+        val reply = n.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true } ?: return emptyList()
+        val out = LinkedHashSet<String>()
+        reply.remoteInputs?.forEach { ri -> ri.choices?.forEach { c -> c?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(out::add) } }
+        if (Build.VERSION.SDK_INT >= 29) runCatching {
+            val r = Ranking()
+            if (currentRanking.getRanking(sbn.key, r)) r.smartReplies.forEach { c -> c?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(out::add) }
+        }
+        return out.filter { it.length <= 40 }.take(4)
     }
 
     private fun allowed(pkg: String): Boolean {
@@ -213,10 +230,18 @@ class NotificationListener : NotificationListenerService() {
 
     private fun isClock(pkg: String) = pkg in CLOCK_APPS
 
-    private fun actions(n: Notification): List<NotifAction> = n.actions?.take(3)?.map { a ->
-        val ri = a.remoteInputs?.firstOrNull { it.allowFreeFormInput }
-        NotifAction(a.title?.toString().orEmpty(), a.actionIntent, ri, a.remoteInputs)
-    }.orEmpty()
+    /** The app's buttons, then Android's smart actions (open the address, call the number...) up to three. */
+    private fun actions(sbn: StatusBarNotification?, n: Notification): List<NotifAction> {
+        val own = n.actions.orEmpty().toList()
+        val smart = if (sbn != null && Build.VERSION.SDK_INT >= 29 && own.size < 3 && Settings.smartReplies.get()) runCatching {
+            val r = Ranking()
+            if (currentRanking.getRanking(sbn.key, r)) r.smartActions.orEmpty() else emptyList()
+        }.getOrDefault(emptyList()) else emptyList()
+        return (own + smart).filter { !it.title.isNullOrBlank() }.take(3).map { a ->
+            val ri = a.remoteInputs?.firstOrNull { it.allowFreeFormInput }
+            NotifAction(a.title?.toString().orEmpty(), a.actionIntent, ri, a.remoteInputs)
+        }
+    }
 
     private fun appLabel(pkg: String): String = labelCache.getOrPut(pkg) {
         runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)

@@ -163,8 +163,7 @@ fun IslandPreview(
                 look = look,
                 env = Environment(batteryLevel = 68, charging = true),
                 target = g,
-                corner = r.value,
-                windowGlass = false,
+                corner = { r.value },
                 economy = !effects,
                 callbacks = IslandCallbacks.None,
             ) }

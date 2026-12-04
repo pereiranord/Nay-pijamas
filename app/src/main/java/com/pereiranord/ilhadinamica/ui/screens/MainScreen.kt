@@ -153,6 +153,7 @@ private fun LazyListScope.homeTab(update: com.pereiranord.ilhadinamica.update.Up
         var tick by remember { mutableIntStateOf(0) }
         LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
         val ready = remember(tick) { Perms.overlay(ctx) && Perms.notificationAccess(ctx) }
+        val access = remember(tick) { Perms.accessibility(ctx) }
         GlassPanel(Modifier.fillMaxWidth().padding(top = 6.dp), radius = 28.dp) {
             Column(Modifier.padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -176,6 +177,13 @@ private fun LazyListScope.homeTab(update: com.pereiranord.ilhadinamica.update.Up
                 if (enabled && ready && !com.pereiranord.ilhadinamica.island.IslandRuntime.running) {
                     Spacer(Modifier.height(12.dp))
                     GhostButton(stringResource(R.string.home_diag), Modifier.fillMaxWidth()) { nav.push(Route.Diagnostics) }
+                }
+                if (enabled && ready && !access) {
+                    // without the accessibility service the island is an ordinary overlay, drawn under the status bar
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.home_under_bar), style = MaterialTheme.typography.bodyMedium, color = c.fg2)
+                    Spacer(Modifier.height(8.dp))
+                    GhostButton(stringResource(R.string.home_under_bar_go), Modifier.fillMaxWidth()) { nav.push(Route.Permissions(false)) }
                 }
             }
         }
@@ -261,16 +269,13 @@ private fun LazyListScope.islandTab() {
     }
     item(key = "look") {
         var tint by Settings.glassTint.state()
-        var blur by Settings.glassBlur.state()
         var border by Settings.borderWidth.state()
         var alpha by Settings.collapsedAlpha.state()
         val style by Settings.style.state()
         SectionTitle(stringResource(R.string.island_look))
         SettingsGroup {
             if (style == IslandStyle.GLASS) {
-                SliderRow(stringResource(R.string.island_tint), tint, 0.1f..0.9f, { tint = it }, { "${(it * 100).roundToInt()}%" }, Icons.Rounded.Contrast)
-                RowDivider()
-                SliderRow(stringResource(R.string.island_blur), blur, 0f..80f, { blur = it }, { "${it.roundToInt()}" }, Icons.Rounded.BlurOn)
+                SliderRow(stringResource(R.string.island_tint), tint, 0f..1f, { tint = it }, { "${(86 + it * 14).roundToInt()}%" }, Icons.Rounded.Contrast)
                 RowDivider()
             }
             SliderRow(stringResource(R.string.island_border), border, 0f..3f, { border = it }, { "%.1f dp".format(it) }, Icons.Rounded.BorderOuter, steps = 0.5f)

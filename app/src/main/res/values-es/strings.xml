@@ -90,7 +90,7 @@
     <string name="island_expanded_w">Ancho expandido</string>
     <string name="island_corner">Esquinas expandida</string>
     <string name="island_look">Apariencia</string>
-    <string name="island_tint">Tono del cristal</string>
+    <string name="island_tint">Opacidad del cristal</string>
     <string name="island_blur">Desenfoque</string>
     <string name="island_border">Borde</string>
     <string name="island_alpha">Opacidad en reposo</string>
@@ -485,6 +485,13 @@
     <string name="restricted_text1">Android protege este permiso en apps instaladas fuera de Play Store. Son 2 pasos rápidos, solo una vez:\n\n1. En la siguiente pantalla, intenta activar Ilha Dinâmica. Android mostrará \"Ajuste restringido\": toca Aceptar y vuelve aquí.\n2. Luego te mostramos dónde permitirlo.</string>
     <string name="restricted_title2">Casi listo</string>
     <string name="restricted_go">Entendido, abrir</string>
+    <string name="set_peek">Abrir cuando algo empieza</string>
+    <string name="set_peek_d">Música, llamadas, temporizadores y rutas abren la isla unos segundos y luego se encoge</string>
+    <string name="set_smart_replies">Respuestas sugeridas</string>
+    <string name="set_smart_replies_d">Respuestas rápidas de la app y de Android bajo los mensajes, un toque para enviar</string>
+    <string name="home_under_bar">La isla está debajo de la barra de estado. Para ponerla encima, activa Ilha Dinâmica en Accesibilidad (Android la desactiva tras \"Forzar detención\").</string>
+    <string name="home_under_bar_go">Activar</string>
+    <string name="sent">Enviado</string>
     <plurals name="days">
         <item quantity="one">%d día</item>
         <item quantity="many">%d días</item>

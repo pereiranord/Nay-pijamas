@@ -15,6 +15,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -557,6 +559,25 @@ fun NotificationContent(n: NotificationAlert, look: IslandLook, replying: Boolea
                 }
                 Text(n.title, color = look.onSurface, fontSize = 15.5.sp * ts, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (n.text.isNotBlank()) Text(n.text, color = look.onSurfaceDim, fontSize = 13.5.sp * ts, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp * ts)
+            }
+        }
+        if (!replying && n.suggestions.isNotEmpty() && n.replyAction != null) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                n.suggestions.forEach { s ->
+                    Box(
+                        Modifier.height(32.dp).clip(RoundedCornerShape(16.dp))
+                            .background(n.color.copy(alpha = 0.18f))
+                            .clickable { cb.sendReply(n, s) }
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(s, color = look.onSurface, fontSize = 13.sp * ts, maxLines = 1, fontWeight = FontWeight.Medium)
+                    }
+                }
             }
         }
         if (replying) {

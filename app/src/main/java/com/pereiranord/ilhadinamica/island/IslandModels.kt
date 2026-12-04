@@ -51,6 +51,8 @@ data class NotificationAlert(
     val postedAt: Long,
     val autoCancel: Boolean,
     override val durationMs: Long,
+    /** Ready answers: the app's own choices and Android's suggested replies, sent with one tap. */
+    val suggestions: List<String> = emptyList(),
     override val id: String = "n-$key-$postedAt",
 ) : IslandAlert {
     val replyAction get() = actions.firstOrNull { it.remoteInput != null }

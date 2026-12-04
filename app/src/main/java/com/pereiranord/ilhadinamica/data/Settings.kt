@@ -43,6 +43,7 @@ enum class CardType { CALL, TIMER, MEDIA, NAVIGATION, PROGRESS, CHARGING, FLASHL
 object Settings {
     // ---------- app ----------
     val onboardingDone = BoolPref("app.onboardingDone", false)
+    val migration = IntPref("app.migration", 0)
     val appTheme = enumPref("app.theme", AppTheme.DARK)
     val language = enumPref("app.language", AppLanguage.SYSTEM)
     val accent = enumPref("app.accent", Accent.AURORA)
@@ -60,17 +61,18 @@ object Settings {
     val roundness = FloatPref("island.roundness", 1f)
     val expandedCorner = FloatPref("island.expandedCorner", 30f)
     val expandedWidth = FloatPref("island.expandedWidth", 360f)
-    val compactWidth = FloatPref("island.compactWidth", 210f)
+    val compactWidth = FloatPref("island.compactWidth", 176f)
 
     // ---------- island look ----------
     val style = enumPref("island.style", IslandStyle.GLASS)
     val collapsedMode = enumPref("island.collapsedMode", CollapsedMode.CUTOUT)
     val borderWidth = FloatPref("island.border", 0f)
     val collapsedAlpha = FloatPref("island.collapsedAlpha", 1f)
-    val glassTint = FloatPref("island.glassTint", 0.42f)
+    val glassTint = FloatPref("island.glassTint", 0.75f)
     val glassBlur = FloatPref("island.glassBlur", 40f)
-    val effect = enumPref("island.effect", IslandEffect.GLOW)
-    val entryColorFlash = BoolPref("island.entryFlash", true)
+    val effect = enumPref("island.effect", IslandEffect.NONE)
+    val entryColorFlash = BoolPref("island.entryFlash", false)
+    val peekOnStart = BoolPref("island.peekOnStart", true)
     val motion = enumPref("island.motion", MotionPreset.WIGGLY)
     val animSpeed = FloatPref("island.animSpeed", 1f)
     val reduceAnimations = BoolPref("island.reduceAnimations", false)
@@ -122,6 +124,7 @@ object Settings {
     val textSize = enumPref("notif.textSize", TextSize.DEFAULT)
     val showAppIcon = BoolPref("notif.appIcon", true)
     val quickReply = BoolPref("notif.quickReply", true)
+    val smartReplies = BoolPref("notif.smartReplies", true)
     val hideSystemHeadsUp = BoolPref("notif.hideHeadsUp", false)
     val hideSensitiveOnLock = BoolPref("notif.hideSensitive", true)
 

@@ -64,8 +64,8 @@ object Backup {
     /** Ready-made looks. They only touch the look of the island, never what it shows. */
     val presets = listOf(
         Preset(R.string.preset_glass, R.string.preset_glass_d) {
-            Settings.style.set(IslandStyle.GLASS); Settings.effect.set(IslandEffect.GLOW); Settings.motion.set(MotionPreset.WIGGLY)
-            Settings.glassTint.set(0.42f); Settings.glassBlur.set(40f); Settings.borderWidth.set(0f); Settings.entryColorFlash.set(true)
+            Settings.style.set(IslandStyle.GLASS); Settings.effect.set(IslandEffect.NONE); Settings.motion.set(MotionPreset.WIGGLY)
+            Settings.glassTint.set(0.75f); Settings.glassBlur.set(40f); Settings.borderWidth.set(0f); Settings.entryColorFlash.set(false)
         },
         Preset(R.string.preset_material, R.string.preset_material_d) {
             Settings.style.set(IslandStyle.MATERIAL); Settings.effect.set(IslandEffect.NONE); Settings.motion.set(MotionPreset.SNAPPY)

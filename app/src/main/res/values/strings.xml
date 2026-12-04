@@ -91,7 +91,7 @@
     <string name="island_expanded_w">Expanded width</string>
     <string name="island_corner">Expanded corners</string>
     <string name="island_look">Appearance</string>
-    <string name="island_tint">Glass tint</string>
+    <string name="island_tint">Glass opacity</string>
     <string name="island_blur">Blur</string>
     <string name="island_border">Border</string>
     <string name="island_alpha">Idle opacity</string>
@@ -486,6 +486,13 @@
     <string name="restricted_text1">Android protects this permission for apps installed outside the Play Store. It takes 2 quick steps, only once:\n\n1. On the next screen, try to turn Ilha Dinâmica on. Android will show \"Restricted setting\": tap OK and come back here.\n2. We then show you where to allow it.</string>
     <string name="restricted_title2">Almost there</string>
     <string name="restricted_go">Got it, open</string>
+    <string name="set_peek">Open when something starts</string>
+    <string name="set_peek_d">Music, calls, timers and routes open the island for a few seconds, then it shrinks to the pill</string>
+    <string name="set_smart_replies">Suggested replies</string>
+    <string name="set_smart_replies_d">Quick answers from the app and from Android under messages, one tap to send</string>
+    <string name="home_under_bar">The island is below the status bar. To place it over the bar, turn on Ilha Dinâmica in Accessibility (Android turns it off after a force stop).</string>
+    <string name="home_under_bar_go">Turn on</string>
+    <string name="sent">Sent</string>
     <plurals name="days">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>

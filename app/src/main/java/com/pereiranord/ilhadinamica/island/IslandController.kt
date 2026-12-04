@@ -64,7 +64,35 @@ object IslandController {
 
     fun updateEnv(block: (Environment) -> Environment) = main.post { _env.update(block) }
 
-    fun setOngoing(item: Ongoing) = main.post { _ongoing.update { it + (item.key to item) } }
+    fun setOngoing(item: Ongoing) = main.post {
+        val old = _ongoing.value[item.key]
+        _ongoing.update { it + (item.key to item) }
+        if (Settings.peekOnStart.get() && peekWorthy(old, item)) peek(item)
+    }
+
+    /** True while the island is open only because something just started (it closes by itself). */
+    private var peeking = false
+    private val endPeek = Runnable { if (peeking) { peeking = false; _expanded.value = false } }
+
+    /** Music that starts or changes track, a call, a timer, a route, a download or the charger: worth a look. */
+    private fun peekWorthy(old: Ongoing?, new: Ongoing): Boolean = when (new) {
+        is MediaOngoing -> new.playing && (old !is MediaOngoing || old.title != new.title || (!old.playing && old.title.isBlank()))
+        is FlashlightOngoing -> false
+        else -> old == null
+    }
+
+    /** Opens the island on [item] for a few seconds, then it shrinks back to the compact pill, like on iOS. */
+    private fun peek(item: Ongoing) {
+        if (_alert.value != null || (_expanded.value && !peeking)) return
+        val list = visibleOngoing()
+        val i = list.indexOfFirst { it.key == item.key }
+        if (i < 0) return
+        _selected.value = i
+        peeking = true
+        _expanded.value = true
+        main.removeCallbacks(endPeek)
+        main.postDelayed(endPeek, if (item is MediaOngoing) 3200L else 2600L)
+    }
 
     fun removeOngoing(key: String) = main.post {
         _ongoing.update { it - key }
@@ -101,10 +129,21 @@ object IslandController {
     fun dismissAlert() = main.post { holdAlert = false; nextAlert() }
 
     fun setExpanded(value: Boolean) = main.post {
-        _expanded.value = value && visibleOngoing().isNotEmpty()
+        peeking = false
+        main.removeCallbacks(endPeek)
+        val v = value && visibleOngoing().isNotEmpty()
+        if (_expanded.value != v) com.pereiranord.ilhadinamica.util.Diag.log("ilha ${if (v) "aberta" else "recolhida"}")
+        _expanded.value = v
     }
 
-    fun toggleExpanded() = setExpanded(!_expanded.value)
+    /** Tap on the island: opens it; during the automatic peek, keeps it open; when open, closes it. */
+    fun toggleExpanded() = main.post {
+        val open = if (peeking) true else !_expanded.value
+        peeking = false
+        main.removeCallbacks(endPeek)
+        _expanded.value = open && visibleOngoing().isNotEmpty()
+        com.pereiranord.ilhadinamica.util.Diag.log("toque: ilha ${if (_expanded.value) "aberta" else "recolhida"}")
+    }
 
     fun nextCard(step: Int = 1) = main.post {
         val n = visibleOngoing().size

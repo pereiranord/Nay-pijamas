@@ -11,6 +11,10 @@ import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import com.pereiranord.ilhadinamica.R
+import com.pereiranord.ilhadinamica.util.AppLocale
 import android.os.Bundle
 import android.view.Display
 import android.view.Gravity
@@ -58,6 +62,7 @@ object IslandRuntime {
     val mainWidth = mutableFloatStateOf(0f)
     val mainCenterPx = mutableFloatStateOf(0f)
     val mainTopPx = mutableFloatStateOf(0f)
+    @Volatile var lastInsideTouch = 0L
 
     val running get() = host != null
 
@@ -96,7 +101,13 @@ object IslandRuntime {
 
         main = Diag.guard("janela principal") {
             IslandWindow(ctx, windowType) { MainIslandHost() }.also {
-                it.onOutsideTouch = { if (!replying.value) IslandController.setExpanded(false) }
+                it.onOutsideTouch = {
+                    // a touch right after tapping the island is the same gesture seen from outside: ignore it
+                    if (!replying.value && android.os.SystemClock.uptimeMillis() - lastInsideTouch > 450) {
+                        if (IslandController.expanded.value) Diag.log("toque fora: recolhe")
+                        IslandController.setExpanded(false)
+                    }
+                }
                 it.show()
             }
         }
@@ -210,6 +221,8 @@ object IslandRuntime {
         }
 
         override fun tap(mode: IslandMode) {
+            lastInsideTouch = android.os.SystemClock.uptimeMillis()
+            Diag.log("toque na ilha: ${mode::class.simpleName} -> ${Settings.gestureTap.get()}")
             val c = ctx ?: return
             IslandFeedback.tick()
             when (mode) {
@@ -231,6 +244,8 @@ object IslandRuntime {
         }
 
         override fun longPress(mode: IslandMode) {
+            lastInsideTouch = android.os.SystemClock.uptimeMillis()
+            Diag.log("toque longo na ilha: ${mode::class.simpleName}")
             val c = ctx ?: return
             IslandFeedback.vibrate(2)
             when (mode) {
@@ -288,9 +303,15 @@ object IslandRuntime {
             val intent = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             val results = Bundle().apply { putCharSequence(ri.resultKey, text) }
             RemoteInput.addResultsToIntent(a.allInputs ?: arrayOf(ri), intent, results)
-            a.intent?.let { IslandActions.send(c, it, intent) }
+            if (Build.VERSION.SDK_INT >= 28 && text in n.suggestions) RemoteInput.setResultsSource(intent, RemoteInput.SOURCE_CHOICE)
+            val ok = a.intent?.let { runCatching { IslandActions.send(c, it, intent) }.isSuccess } ?: false
+            Diag.log("resposta para ${n.pkg}: ${if (ok) "enviada" else "falhou"}")
             cancelReply()
+            IslandFeedback.tick()
             IslandController.dismissAlert()
+            if (ok) IslandController.alert(
+                EventAlert(null, AppLocale.wrap(c).getString(R.string.sent) + " · " + n.title, Icons.AutoMirrored.Rounded.Send, n.color, durationMs = 1600)
+            )
         }
 
         override fun cancelReply() {

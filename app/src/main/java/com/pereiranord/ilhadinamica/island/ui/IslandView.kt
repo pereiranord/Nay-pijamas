@@ -10,7 +10,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -24,7 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -81,15 +80,13 @@ fun IslandView(
     look: IslandLook,
     env: Environment,
     target: Geo,
-    corner: Float,
-    /** True when the window behind already paints a blurred, tinted glass. */
-    windowGlass: Boolean,
+    /** Corner radius in dp, read while drawing so animating it does not recompose the content. */
+    corner: () -> Float,
     economy: Boolean,
     callbacks: IslandCallbacks,
     modifier: Modifier = Modifier,
     bubble: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(corner.coerceAtLeast(0f).dp)
     val idle = mode is IslandMode.Idle
     val accent = accentFor(mode, look)
     val currentMode by rememberUpdatedState(mode)
@@ -98,15 +95,25 @@ fun IslandView(
     Box(
         modifier
             .fillMaxSize()
-            .clip(shape)
-            .then(backgroundFor(look, idle, windowGlass))
-            .then(
-                if (!idle && look.style == IslandStyle.GLASS) Modifier.border(
-                    1.dp,
-                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.14f))),
-                    shape,
-                ) else if (look.border > 0f) Modifier.border(look.border.dp, accent.copy(alpha = 0.8f), shape) else Modifier
-            )
+            .graphicsLayer {
+                shape = RoundedCornerShape(corner().coerceAtLeast(0f).dp)
+                clip = true
+            }
+            .then(backgroundFor(look, idle))
+            .drawWithContent {
+                drawContent()
+                val r = corner().coerceAtLeast(0f).dp.toPx()
+                val glassEdge = !idle && look.style == IslandStyle.GLASS
+                val bw = if (glassEdge) 1.dp.toPx() else look.border.dp.toPx()
+                if (bw > 0f) drawRoundRect(
+                    brush = if (glassEdge) Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = 0.10f)))
+                    else androidx.compose.ui.graphics.SolidColor(accent.copy(alpha = 0.8f)),
+                    topLeft = Offset(bw / 2, bw / 2),
+                    size = androidx.compose.ui.geometry.Size(size.width - bw, size.height - bw),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius((r - bw / 2).coerceAtLeast(0f)),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(bw),
+                )
+            }
             .pointerInput(cb.doubleTapEnabled) {
                 detectTapGestures(
                     onTap = { cb.tap(currentMode) },
@@ -168,12 +175,15 @@ fun IslandView(
     }
 }
 
-private fun backgroundFor(look: IslandLook, idle: Boolean, windowGlass: Boolean): Modifier = when {
+private fun backgroundFor(look: IslandLook, idle: Boolean): Modifier = when {
     idle -> Modifier.background(Color.Black.copy(alpha = look.collapsedAlpha))
-    look.style == IslandStyle.GLASS && windowGlass -> Modifier
-    look.style == IslandStyle.GLASS -> Modifier.background(
-        Brush.verticalGradient(listOf(Color(0xF02C3038), Color(0xF41C1F25), Color(0xF6181A1F)))
-    )
+    look.style == IslandStyle.GLASS -> {
+        // "glass" that hides what is behind it: dark smoked glass, at least 86% opaque
+        val a = (0.86f + 0.14f * look.glassTint).coerceIn(0.86f, 1f)
+        Modifier.background(
+            Brush.verticalGradient(listOf(Color(0xFF2C3038).copy(alpha = a), Color(0xFF1C1F25).copy(alpha = a), Color(0xFF16181D).copy(alpha = (a + 0.03f).coerceAtMost(1f))))
+        )
+    }
     else -> Modifier.background(look.surface)
 }
 

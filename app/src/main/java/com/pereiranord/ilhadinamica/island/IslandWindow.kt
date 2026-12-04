@@ -33,6 +33,8 @@ class IslandWindow(
     private var lastCorner = -1f
     private var shown = false
     private var visible = true
+    /** The screen's fastest mode (90/120 Hz where there is one), asked for only while the island animates. */
+    private val fastMode: android.view.Display.Mode?
     var onOutsideTouch: (() -> Unit)? = null
 
     /** True when this phone can blur other apps behind a window right now (Android 12+, enabled by the maker). */
@@ -61,7 +63,8 @@ class IslandWindow(
         window.setFormat(PixelFormat.TRANSLUCENT)
         window.setWindowAnimations(0)
         val a = window.attributes
-        a.gravity = Gravity.TOP or Gravity.START
+        // centred: x is the offset from the screen centre, so a width change keeps the island where it is
+        a.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         a.width = 1
         a.height = 1
         a.x = 0
@@ -71,6 +74,14 @@ class IslandWindow(
         if (Build.VERSION.SDK_INT >= 31) a.isFitInsetsIgnoringVisibility = true
         if (Build.VERSION.SDK_INT >= 30) a.fitInsetsTypes = 0
         a.title = "IlhaDinamica"
+        fastMode = runCatching {
+            @Suppress("DEPRECATION")
+            val display = wm.defaultDisplay
+            val cur = display.mode
+            display.supportedModes
+                .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+                .maxByOrNull { it.refreshRate }
+        }.getOrNull()
         window.attributes = a
         // The island window sits over the status bar and the camera: it must not take their insets as padding,
         // or the content is pushed out of this small window and nothing shows.
@@ -108,17 +119,24 @@ class IslandWindow(
         runCatching { dialog.dismiss() }
     }
 
-    /** Places the window: [centerX] and [top] in screen pixels, size in pixels. */
-    fun setBounds(centerX: Int, top: Int, w: Int, h: Int) {
+    /**
+     * Places the window, in screen pixels: [dx] from the screen centre to the window centre, [top] from the
+     * top of the screen. Called once per change of the island's target, never per animation frame: moving
+     * a window is slow, so the island animates inside a window big enough for the whole movement.
+     */
+    fun setFrame(dx: Int, top: Int, w: Int, h: Int, animating: Boolean = false) {
         if (!shown) return
         val a = window.attributes
         val nw = w.coerceAtLeast(1)
         val nh = h.coerceAtLeast(1)
-        val nx = centerX - nw / 2
-        if (a.width == nw && a.height == nh && a.x == nx && a.y == top) return
+        val mode = if (animating) fastMode else null
+        val modeId = mode?.modeId ?: 0
+        if (a.width == nw && a.height == nh && a.x == dx && a.y == top && a.preferredDisplayModeId == modeId) return
+        a.preferredDisplayModeId = modeId
+        a.preferredRefreshRate = mode?.refreshRate ?: 0f
         a.width = nw
         a.height = nh
-        a.x = nx
+        a.x = dx
         a.y = top
         runCatching { window.attributes = a }.onFailure { com.pereiranord.ilhadinamica.util.Diag.error("mover janela", it) }
     }

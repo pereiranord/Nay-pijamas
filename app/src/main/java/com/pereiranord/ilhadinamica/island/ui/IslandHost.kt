@@ -16,9 +16,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.graphics.toArgb
 import com.pereiranord.ilhadinamica.data.CollapsedMode
-import com.pereiranord.ilhadinamica.data.IslandStyle
 import com.pereiranord.ilhadinamica.data.Settings
 import com.pereiranord.ilhadinamica.island.Environment
 import com.pereiranord.ilhadinamica.island.IslandAlert
@@ -26,7 +24,13 @@ import com.pereiranord.ilhadinamica.island.IslandController
 import com.pereiranord.ilhadinamica.island.IslandRuntime
 import com.pereiranord.ilhadinamica.island.Ongoing
 import com.pereiranord.ilhadinamica.util.AppLocale
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.abs
 
 /** Decides what the island shows, from the controller's state and the settings. */
 fun resolveMode(
@@ -104,33 +108,36 @@ private fun MainIslandBody() {
     val h = remember { Animatable(target.h) }
     val c = remember { Animatable(target.corner) }
     val top = remember { Animatable(target.top) }
-    LaunchedEffect(target, look) {
-        val spec = islandSpring<Float>(look)
-        launch { w.animateTo(target.w, spec) }
-        launch { h.animateTo(target.h, spec) }
-        launch { c.animateTo(target.corner, spec) }
-        launch { top.animateTo(target.top, spec) }
-    }
-
     val window = IslandRuntime.mainWindow
-    val glassWindow = look.style == IslandStyle.GLASS && mode !is IslandMode.Idle && !economy && (window?.crossWindowBlur == true)
-    val tint = androidx.compose.ui.graphics.Color(0xFF1E2127).copy(alpha = look.glassTint).toArgb()
 
-    LaunchedEffect(window, look, glassWindow, landscape) {
-        snapshotFlow { listOf(w.value, h.value, c.value, top.value) }.collect { (ww, hh, cc, tt) ->
-            val win = window ?: return@collect
-            with(density) {
-                val screenPx = cfg.screenWidthDp.dp.toPx()
-                val centerX = screenPx / 2f + if (landscape) 0f else look.offsetX.dp.toPx()
-                val wPx = ww.coerceAtLeast(0f).dp.roundToPx()
-                val hPx = hh.coerceAtLeast(0f).dp.roundToPx()
-                win.setVisible(wPx > 1 && hPx > 1)
-                win.setBounds(centerX.toInt(), tt.dp.roundToPx(), wPx, hPx)
-                win.setBackground(if (glassWindow) tint else 0, cc.dp.toPx(), if (glassWindow) look.glassBlur.dp.roundToPx() else 0)
-                IslandRuntime.mainWidth.floatValue = ww
-                IslandRuntime.mainCenterPx.floatValue = centerX
-                IslandRuntime.mainTopPx.floatValue = tt.dp.toPx()
+    // The window is resized once when the target changes (to a frame that holds the whole movement, spring
+    // overshoot included) and once when the animation settles (to the exact island, so touches around it reach
+    // the apps below). In between, the island moves inside the window on Compose's own frame clock: smooth,
+    // at the screen's full refresh rate, instead of asking the window manager for a new window every frame.
+    LaunchedEffect(target, look, landscape, window) {
+        val spec = islandSpring<Float>(look)
+        with(density) {
+            val dx = if (landscape) 0 else look.offsetX.dp.roundToPx()
+            IslandRuntime.mainWidth.floatValue = target.w
+            IslandRuntime.mainCenterPx.floatValue = cfg.screenWidthDp.dp.toPx() / 2f + dx
+            IslandRuntime.mainTopPx.floatValue = target.top.dp.toPx()
+            val moving = abs(w.value - target.w) > 0.5f || abs(h.value - target.h) > 0.5f ||
+                abs(top.value - target.top) > 0.5f || abs(c.value - target.corner) > 0.5f
+            if (moving) {
+                val fw = maxOf(w.value, target.w) + abs(w.value - target.w) * 0.3f + 24f
+                val fb = maxOf(top.value + h.value, target.top + target.h) + abs(h.value - target.h) * 0.3f + 24f
+                window?.setVisible(true)
+                window?.setFrame(dx, 0, fw.dp.roundToPx(), fb.dp.roundToPx(), animating = true)
+                coroutineScope {
+                    launch { w.animateTo(target.w, spec) }
+                    launch { h.animateTo(target.h, spec) }
+                    launch { c.animateTo(target.corner, spec) }
+                    launch { top.animateTo(target.top, spec) }
+                }
             }
+            val shown = target.w > 0.5f && target.h > 0.5f
+            window?.setFrame(dx, 0, target.w.dp.roundToPx(), (target.top + target.h).coerceAtLeast(1f).dp.roundToPx())
+            window?.setVisible(shown)
         }
     }
 
@@ -139,10 +146,17 @@ private fun MainIslandBody() {
         look = look,
         env = env,
         target = target,
-        corner = c.value,
-        windowGlass = glassWindow,
+        corner = { c.value },
         economy = economy,
         callbacks = IslandRuntime.callbacks,
+        modifier = Modifier.layout { measurable, constraints ->
+            val wp = w.value.coerceAtLeast(0f).dp.roundToPx()
+            val hp = h.value.coerceAtLeast(0f).dp.roundToPx()
+            val p = measurable.measure(Constraints.fixed(wp, hp))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                p.place((constraints.maxWidth - wp) / 2, top.value.coerceAtLeast(0f).dp.roundToPx())
+            }
+        },
     )
 }
 
@@ -179,19 +193,19 @@ private fun BubbleBody() {
     LaunchedEffect(secondary != null) { scale.animateTo(if (secondary != null) 1f else 0f, islandSpring(look)) }
 
     val window = IslandRuntime.bubbleWindow
-    val glassWindow = look.style == IslandStyle.GLASS && !economy && (window?.crossWindowBlur == true)
-    val tint = androidx.compose.ui.graphics.Color(0xFF1E2127).copy(alpha = look.glassTint).toArgb()
-
-    LaunchedEffect(window, look, glassWindow) {
-        snapshotFlow { Triple(scale.value, IslandRuntime.mainWidth.floatValue, IslandRuntime.mainCenterPx.floatValue) }.collect { (s, mw, mc) ->
+    val cfg = LocalConfiguration.current
+    // the bubble window keeps its full size and only moves when the island's target changes;
+    // the pop in and out is a scale inside it
+    LaunchedEffect(window) {
+        snapshotFlow {
+            listOf(IslandRuntime.mainWidth.floatValue, IslandRuntime.mainCenterPx.floatValue, IslandRuntime.mainTopPx.floatValue, if (scale.value > 0.01f) 1f else 0f)
+        }.collect { (mw, mc, mt, vis) ->
             val win = window ?: return@collect
             with(density) {
-                val d = (size * s).dp.roundToPx()
-                win.setVisible(d > 2)
-                val cx = mc + (mw / 2f + 8f + size / 2f).dp.toPx()
-                val top = IslandRuntime.mainTopPx.floatValue + ((size - size * s) / 2f).dp.toPx()
-                win.setBounds(cx.toInt(), top.toInt(), d, d)
-                win.setBackground(if (glassWindow) tint else 0, d / 2f, if (glassWindow) look.glassBlur.dp.roundToPx() else 0)
+                val d = size.dp.roundToPx()
+                val dx = (mc - cfg.screenWidthDp.dp.toPx() / 2f + (mw / 2f + 8f + size / 2f).dp.toPx()).toInt()
+                win.setFrame(dx, mt.toInt(), d, d)
+                win.setVisible(vis > 0f)
             }
         }
     }
@@ -202,14 +216,14 @@ private fun BubbleBody() {
         look = look,
         env = env,
         target = Geo(size, size, size / 2, 0f),
-        corner = size / 2,
-        windowGlass = glassWindow,
+        corner = { size / 2 },
         economy = true,
         callbacks = object : IslandCallbacks {
             override fun tap(mode: IslandMode) { IslandController.nextCard() }
             override fun longPress(mode: IslandMode) = IslandRuntime.callbacks.longPress(IslandMode.Compact(item, null))
         },
         bubble = true,
+        modifier = Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value; alpha = scale.value.coerceIn(0f, 1f) },
     )
 }
 
