@@ -178,6 +178,20 @@ class TxtParserTest {
     }
 
     @Test
+    fun buscaPorTelefone() {
+        val r = TxtParser.parse(recurso("exemplo_ficticio.txt"))
+        // Maria: (11) 98888-0001 · João: (11) 99999-1111
+        for (q in listOf("(11) 98888-0001", "11988880001", "+55 11 98888-0001", "98888-0001", "0001")) {
+            val d = BuscaTelefone.digitos(q)!!
+            assertEquals(q, listOf("MARIA FICTICIA DA SILVA"), BuscaTelefone.achar(r.processos, d).map { it.first.clienteNome }.take(1))
+        }
+        assertNull(BuscaTelefone.digitos("maria"))
+        assertNull(BuscaTelefone.digitos("#001"))   // poucos dígitos: é ID, não telefone
+        assertNull(BuscaTelefone.digitos("000000/SP"))
+        assertTrue(BuscaTelefone.achar(r.processos, BuscaTelefone.digitos("(99) 90000-0000")!!).isEmpty())
+    }
+
+    @Test
     fun conversoes() {
         assertEquals(1500.0, Conv.dinheiro("R$ 1.500")!!, 0.0)
         assertEquals(12.5, Conv.dinheiro("12.50")!!, 0.0)

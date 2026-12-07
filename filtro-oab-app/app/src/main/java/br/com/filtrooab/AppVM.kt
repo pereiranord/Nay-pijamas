@@ -267,11 +267,19 @@ class AppVM(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(escrita) { repo.excluir(id) }
     }
 
+    /** Clientes deste TXT cujo telefone bate com a busca da tela inicial. */
+    fun telefonesAchados(a: ArquivoTxt): List<Pair<br.com.filtrooab.core.Processo, String>> {
+        val d = br.com.filtrooab.core.BuscaTelefone.digitos(buscaArquivos) ?: return emptyList()
+        return br.com.filtrooab.core.BuscaTelefone.achar(a.clientes, d)
+    }
+
     fun arquivosOrdenados(): List<ArquivoTxt> {
         val q = br.com.filtrooab.core.Conv.busca(buscaArquivos.trim())
         val fonte = ativos()
+        val fone = br.com.filtrooab.core.BuscaTelefone.digitos(buscaArquivos)
         val base = if (q.isEmpty()) fonte else fonte.filter {
-            br.com.filtrooab.core.Conv.busca("${it.codigo} ${it.titulo} ${it.oab} ${it.advogado} ${it.nomeArquivo}").contains(q)
+            br.com.filtrooab.core.Conv.busca("${it.codigo} ${it.titulo} ${it.oab} ${it.advogado} ${it.nomeArquivo}").contains(q) ||
+                (fone != null && br.com.filtrooab.core.BuscaTelefone.achar(it.clientes, fone).isNotEmpty())
         }
         return when (ordemArquivos) {
             OrdemArquivos.RECENTES -> base.sortedByDescending { it.importadoEm }

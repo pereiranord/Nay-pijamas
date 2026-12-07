@@ -203,7 +203,7 @@ private fun ListaArquivos(vm: AppVM, pad: PaddingValues, estado: androidx.compos
             OutlinedTextField(
                 value = vm.buscaArquivos, onValueChange = { vm.buscaArquivos = it },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
-                placeholder = { Text("Buscar por advogado, nome, OAB, #id…") },
+                placeholder = { Text("Advogado, nome, OAB, #id ou telefone…") },
                 leadingIcon = { Icon(Icons.Default.Search, null) },
                 trailingIcon = {
                     if (vm.buscaArquivos.isNotEmpty()) IconButton(onClick = { vm.buscaArquivos = "" }) { Icon(Icons.Default.Close, null) }
@@ -382,6 +382,31 @@ internal fun CartaoArquivo(a: ArquivoTxt, vm: AppVM) {
                 Text(Conv.reaisCurto(a.valorTotal), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
             Spacer(Modifier.height(10.dp))
+            val achados = vm.telefonesAchados(a)
+            androidx.compose.animation.AnimatedVisibility(visible = achados.isNotEmpty()) {
+                Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        if (achados.size == 1) "Telefone encontrado neste TXT:" else "${achados.size} clientes com esse telefone:",
+                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ClienteTexto,
+                    )
+                    achados.take(3).forEach { (p, fone) ->
+                        Surface(
+                            onClick = { vm.abrir(Tela.Detalhe(a.id, p.idx)) },
+                            color = ClienteFundo, shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Phone, null, Modifier.size(16.dp), tint = ClienteTexto)
+                                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                                    Text(p.clienteNome, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ClienteTexto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(Conv.foneFormatado(fone) + "  ·  cliente #${p.idx + 1}", fontSize = 12.sp, color = ClienteTexto)
+                                }
+                                Text("abrir ›", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ClienteTexto)
+                            }
+                        }
+                    }
+                    if (achados.size > 3) Text("… e mais ${achados.size - 3}", fontSize = 12.sp, color = ClienteTexto)
+                }
+            }
             BarraStatus(a)
             Spacer(Modifier.height(4.dp))
             Text(

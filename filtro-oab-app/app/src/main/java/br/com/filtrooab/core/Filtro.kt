@@ -275,3 +275,18 @@ object Filtragem {
     }
 
 }
+
+/** Busca por telefone na tela inicial: aceita "(11) 98888-0001", "11988880001", "+55 11 9 8888-0001", "8888-0001"… */
+object BuscaTelefone {
+    /** Dígitos para procurar, se o texto parece um telefone (só números/símbolos, com 4+ dígitos). */
+    fun digitos(q: String): String? {
+        val t = q.trim()
+        if (t.any { it.isLetter() }) return null
+        val d = Conv.soDigitos(t)
+        return d.takeIf { it.length >= 4 }
+    }
+
+    /** Clientes do TXT com um telefone que contém esses dígitos, e qual telefone foi. */
+    fun achar(clientes: List<Processo>, d: String): List<Pair<Processo, String>> =
+        clientes.mapNotNull { p -> p.telefones.firstOrNull { it.contains(d) }?.let { p to it } }
+}

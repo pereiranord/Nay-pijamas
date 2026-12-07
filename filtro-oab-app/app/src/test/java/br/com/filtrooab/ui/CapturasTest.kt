@@ -50,6 +50,13 @@ class CapturasTest {
     }
 
     @Test fun inicio() = tela("1_inicio", null)
+    @Test fun buscaTelefone() {
+        val vm = vm()
+        vm.buscaArquivos = "98888-0001"
+        regra.setContent { App(vm) }
+        regra.waitForIdle()
+        regra.onRoot().captureRoboImage("capturas/7_busca_telefone.png")
+    }
     @Test fun lista() = tela("2_lista", Tela.Lista(1))
     @Test fun ordem() {
         var f by androidx.compose.runtime.mutableStateOf(

@@ -3,7 +3,7 @@
 APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados nunca saem do aparelho
 (o backup na nuvem também está desligado).
 
-📦 APK pronto: [`apk/FiltroOAB-v1.5.apk`](apk/FiltroOAB-v1.5.apk) (Android 8 ou mais novo)
+📦 APK pronto: [`apk/FiltroOAB-v1.6.apk`](apk/FiltroOAB-v1.6.apk) (Android 8 ou mais novo)
 
 ## Como funciona
 - Ao importar, o app pergunta o **nome do advogado** daquele TXT (dá pra mudar depois pelo menu ⋮).
@@ -13,7 +13,7 @@ APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados 
   Cada `PROCESSO:` abre um bloco novo e a linha `---` fecha o bloco. `· NOME:` dentro do polo ativo/passivo começa uma pessoa nova
   (dá pra ter várias pessoas por polo). As linhas sem `:` continuam o campo anterior, por exemplo a lista `1. 📞 (11) 99999-9999`.
   Todos os telefones viram botões que abrem o WhatsApp, além do botão de ligar e do de copiar.
-- **Tela inicial**: resumo geral e lista de TXT, ordenada por mais recentes, mais clientes, menos clientes, maior valor, mais pendentes…
+- **Tela inicial**: busca por advogado, nome, OAB, #id **ou telefone** (mostra de quem é o número e abre o cliente), resumo geral e lista de TXT, ordenada por mais recentes, mais clientes, menos clientes, maior valor, mais pendentes…
 - **Dentro do TXT**: busca (nome, CPF com ou sem pontos, telefone, nº do processo, advogado), chips de status com contagem,
   **CPF com botão de copiar no próprio cartão**, **ordenações empilháveis** (ex.: Maior valor + Mais velho + Maior renda,
   somando pontos ou por prioridade 1º/2º/3º) e um **filtro avançado** em que cada filtro ligado restringe mais a lista com estas opções:
