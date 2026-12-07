@@ -41,7 +41,7 @@ fun TelaArquivados(vm: AppVM) {
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = { vm.voltar() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
+                navigationIcon = { if (!vm.mostrarBarra) IconButton(onClick = { vm.voltar() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
                 title = {
                     Column {
                         Text("Arquivados", fontWeight = FontWeight.Bold)

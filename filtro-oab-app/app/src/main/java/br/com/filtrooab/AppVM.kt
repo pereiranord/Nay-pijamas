@@ -11,6 +11,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.filtrooab.core.ArquivoTxt
+import br.com.filtrooab.core.Config
+import br.com.filtrooab.core.Senha
 import br.com.filtrooab.core.Filtro
 import br.com.filtrooab.core.Item
 import br.com.filtrooab.core.DIAS_LIXEIRA
@@ -35,7 +37,11 @@ sealed interface Tela {
     data class Detalhe(val arquivoId: Int, val idx: Int) : Tela
     data object Lixeira : Tela
     data object Arquivados : Tela
+    data object Ajustes : Tela
 }
+
+/** Abas da barra de baixo. */
+enum class Aba { INICIO, CLIENTES, ARQUIVADOS, LIXEIRA, AJUSTES }
 
 enum class OrdemArquivos(val rotulo: String) {
     RECENTES("Mais recentes"), ANTIGOS("Mais antigos"), MAIS_CLIENTES("Mais clientes"),
@@ -57,6 +63,84 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     /** TXTs lidos esperando a escolha "salvar no aparelho" ou "só visualizar". */
     val pendentes = mutableStateListOf<ArquivoTxt>()
     var aviso by mutableStateOf<String?>(null)
+
+    // ---------- ajustes e bloqueio ----------
+    /** Lido na hora (arquivo pequeno) para a tela de senha aparecer antes de qualquer dado. */
+    var config by mutableStateOf(repo.carregarConfig())
+        private set
+    var bloqueado by mutableStateOf(config.temSenha)
+    private var saiuEm: Long? = null
+    /** Liga antes de abrir o seletor de arquivo, para não pedir senha ao voltar dele. */
+    var ignorarProximaSaida = false
+    var errosSenha by mutableStateOf(0)
+    var esperarAte by mutableStateOf(0L)
+    var tamanhoDados by mutableStateOf(0L)
+
+    fun mudarConfig(f: (Config) -> Config) {
+        val nova = f(config)
+        config = nova
+        viewModelScope.launch(escrita) { repo.salvarConfig(nova) }
+    }
+
+    /** O app foi para o fundo (agora = SystemClock.elapsedRealtime). */
+    fun saiu(agora: Long) {
+        if (ignorarProximaSaida) { ignorarProximaSaida = false; saiuEm = null; return }
+        saiuEm = agora
+    }
+
+    fun voltou(agora: Long) {
+        val s = saiuEm ?: return
+        saiuEm = null
+        if (config.temSenha && agora - s >= config.bloqueio.segundos * 1000L) bloqueado = true
+    }
+
+    /** Tenta desbloquear com a senha. Depois de 5 erros, espera 30 s. */
+    fun tentarSenha(pin: String, agora: Long): Boolean {
+        if (agora < esperarAte) return false
+        return if (Senha.confere(config, pin)) {
+            errosSenha = 0; bloqueado = false; true
+        } else {
+            errosSenha++
+            if (errosSenha % 5 == 0) esperarAte = agora + 30_000
+            false
+        }
+    }
+
+    fun desbloquearDigital() { errosSenha = 0; bloqueado = false }
+
+    fun calcularTamanho() {
+        viewModelScope.launch { tamanhoDados = withContext(Dispatchers.IO) { repo.tamanho() } }
+    }
+
+    /** Apaga todos os TXT e filtros do aparelho (os ajustes continuam). */
+    fun apagarTudo() {
+        arquivos.clear(); filtros.clear(); pendentes.clear()
+        pilha.clear(); pilha.add(Tela.Inicio); pilha.add(Tela.Ajustes)
+        viewModelScope.launch(escrita) { repo.apagarDados(); tamanhoDados = 0 }
+    }
+
+    // ---------- abas ----------
+    val abaAtual: Aba? get() = when (val t = telaAtual) {
+        Tela.Inicio -> Aba.INICIO
+        is Tela.Lista -> if (t.arquivoId == null && pilha.size <= 2) Aba.CLIENTES else null
+        Tela.Arquivados -> if (pilha.size <= 2) Aba.ARQUIVADOS else null
+        Tela.Lixeira -> if (pilha.size <= 2) Aba.LIXEIRA else null
+        Tela.Ajustes -> Aba.AJUSTES
+        else -> null
+    }
+    /** A barra de baixo aparece só nas telas principais. */
+    val mostrarBarra get() = abaAtual != null
+
+    fun irPara(a: Aba) {
+        pilha.clear(); pilha.add(Tela.Inicio)
+        when (a) {
+            Aba.INICIO -> {}
+            Aba.CLIENTES -> pilha.add(Tela.Lista(null))
+            Aba.ARQUIVADOS -> pilha.add(Tela.Arquivados)
+            Aba.LIXEIRA -> pilha.add(Tela.Lixeira)
+            Aba.AJUSTES -> pilha.add(Tela.Ajustes)
+        }
+    }
 
     init {
         viewModelScope.launch {

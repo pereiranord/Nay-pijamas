@@ -311,7 +311,7 @@ private fun CartaoParte(titulo: String, parte: Parte, destaque: Boolean, ordem: 
                 )
                 parte.telefones.forEach { t ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BotaoWhats(t, ctx)
+                        BotaoWhats(t, ctx, nome = parte.nome)
                         BotaoLigar(t, ctx)
                         BotaoCopiarIcone("Telefone", Conv.foneFormatado(t), MaterialTheme.colorScheme.onSurfaceVariant)
                     }

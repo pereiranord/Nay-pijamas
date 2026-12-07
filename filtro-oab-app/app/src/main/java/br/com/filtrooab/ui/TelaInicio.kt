@@ -104,26 +104,6 @@ fun TelaInicio(vm: AppVM, importar: () -> Unit) {
                         Text("Consultas OAB", fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f))
                     }
                 },
-                actions = {
-                    IconButton(onClick = { vm.abrir(Tela.Arquivados) }) {
-                        val n = vm.arquivados().size
-                        BadgedBox(badge = { if (n > 0) Badge(containerColor = Dourado) { Text("$n") } }) {
-                            Icon(Icons.Default.Archive, "Arquivados", tint = Color.White)
-                        }
-                    }
-                    IconButton(onClick = { vm.abrir(Tela.Lixeira) }) {
-                        val n = vm.totalNaLixeira()
-                        BadgedBox(badge = { if (n > 0) Badge(containerColor = Dourado) { Text("$n") } }) {
-                            Icon(Icons.Default.Delete, "Lixeira", tint = Color.White)
-                        }
-                    }
-                    if (vm.ativos().isNotEmpty()) {
-                        TextButton(onClick = { vm.abrir(Tela.Lista(null)) }) {
-                            Icon(Icons.Default.Groups, null, tint = Color.White)
-                            Text("  Todos", color = Color.White)
-                        }
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Marinho, titleContentColor = Color.White,
                 ),

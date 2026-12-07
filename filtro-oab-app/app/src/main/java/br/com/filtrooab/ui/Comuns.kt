@@ -58,9 +58,12 @@ private val Escuro = darkColorScheme(
 )
 
 @Composable
-fun TemaApp(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Escuro else Claro, content = content)
+fun TemaApp(escuro: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = if (escuro) Escuro else Claro, content = content)
 }
+
+/** Ajustes atuais, para os botões de WhatsApp saberem qual app e qual mensagem usar. */
+val LocalConfig = androidx.compose.runtime.staticCompositionLocalOf { br.com.filtrooab.core.Config() }
 
 fun Status.color() = Color(cor)
 
@@ -76,9 +79,10 @@ fun PilulaStatus(s: Status, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun BotaoWhats(fone: String, ctx: Context, compacto: Boolean = false) {
+fun BotaoWhats(fone: String, ctx: Context, compacto: Boolean = false, nome: String? = null) {
+    val cfg = LocalConfig.current
     Surface(
-        onClick = { abrirWhatsApp(ctx, fone) },
+        onClick = { abrirWhatsApp(ctx, fone, cfg, nome) },
         color = VerdeWhats.copy(alpha = 0.12f),
         shape = RoundedCornerShape(50),
     ) {
@@ -100,9 +104,17 @@ fun BotaoLigar(fone: String, ctx: Context) {
     }
 }
 
-fun abrirWhatsApp(ctx: Context, fone: String) {
+fun abrirWhatsApp(ctx: Context, fone: String, cfg: br.com.filtrooab.core.Config = br.com.filtrooab.core.Config(), nome: String? = null) {
     val d = if (fone.startsWith("55")) fone else "55$fone"
-    val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$d"))
+    val msg = br.com.filtrooab.core.MensagemPronta.montar(cfg.mensagem, nome)
+    val url = "https://wa.me/$d" + if (msg.isNotEmpty()) "?text=" + Uri.encode(msg) else ""
+    val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+    // tenta o app escolhido nos Ajustes; se não tiver instalado, abre o que houver
+    cfg.whatsApp.pacote?.let { pkg ->
+        try { ctx.startActivity(Intent(i).setPackage(pkg)); return } catch (_: Exception) {
+            Toast.makeText(ctx, "${cfg.whatsApp.rotulo} não instalado — abrindo o outro", Toast.LENGTH_SHORT).show()
+        }
+    }
     try { ctx.startActivity(i) } catch (_: Exception) {
         Toast.makeText(ctx, "WhatsApp não encontrado", Toast.LENGTH_SHORT).show()
     }

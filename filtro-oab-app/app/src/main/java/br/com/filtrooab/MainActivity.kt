@@ -4,13 +4,19 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.os.SystemClock
+import android.view.WindowManager
+import androidx.compose.runtime.snapshotFlow
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import br.com.filtrooab.ui.App
 
-class MainActivity : ComponentActivity() {
+/** FragmentActivity porque a janela de digital do Android precisa dela. */
+class MainActivity : FragmentActivity() {
     private val vm: AppVM by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -18,7 +24,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) receber(intent)
         setContent { App(vm) }
+        // "Esconder conteúdo": tela preta nos apps recentes e sem print.
+        lifecycleScope.launch {
+            snapshotFlow { vm.config.ocultarTela }.collect { sim ->
+                if (sim) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
     }
+
+    override fun onStart() { super.onStart(); vm.voltou(SystemClock.elapsedRealtime()) }
+    override fun onStop() { super.onStop(); vm.saiu(SystemClock.elapsedRealtime()) }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

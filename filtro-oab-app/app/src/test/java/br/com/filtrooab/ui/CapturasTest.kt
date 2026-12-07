@@ -77,4 +77,21 @@ class CapturasTest {
         regra.onRoot().captureRoboImage("capturas/6_lixeira.png")
     }
     @Test fun detalhe() = tela("3_detalhe", Tela.Detalhe(1, 0))
+    @Test fun ajustes() {
+        val vm = vm()
+        vm.mudarConfig { br.com.filtrooab.core.Senha.criar(it, "2580").copy(mensagem = "Olá, {primeiro}! Tudo bem?") }
+        vm.bloqueado = false
+        vm.irPara(br.com.filtrooab.Aba.AJUSTES)
+        regra.setContent { App(vm) }
+        regra.waitForIdle()
+        regra.onRoot().captureRoboImage("capturas/8_ajustes.png")
+    }
+    @Test fun bloqueio() {
+        val vm = vm()
+        vm.mudarConfig { br.com.filtrooab.core.Senha.criar(it, "2580") }
+        vm.bloqueado = true
+        regra.setContent { App(vm) }
+        regra.waitForIdle()
+        regra.onRoot().captureRoboImage("capturas/9_bloqueio.png")
+    }
 }

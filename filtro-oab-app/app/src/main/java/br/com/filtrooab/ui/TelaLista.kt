@@ -120,7 +120,7 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
             ) { emSel -> if (emSel) {
                 BarraSelecao(vm, selecao, lista)
             } else TopAppBar(
-                navigationIcon = { IconButton(onClick = { vm.voltar() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
+                navigationIcon = { if (!vm.mostrarBarra) IconButton(onClick = { vm.voltar() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
                 title = {
                     Column {
                         Text(arq?.codigo ?: "Todos os clientes", fontWeight = FontWeight.Bold)
@@ -378,7 +378,7 @@ private fun CartaoCliente(
                     if (p.telefones.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            p.telefones.forEach { BotaoWhats(it, ctx, compacto = true) }
+                            p.telefones.forEach { f -> BotaoWhats(f, ctx, compacto = true, nome = p.ativo.firstOrNull { f in it.telefones }?.nome ?: p.ativo.firstOrNull()?.nome) }
                         }
                     }
                 }

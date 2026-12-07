@@ -3,7 +3,7 @@
 APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados nunca saem do aparelho
 (o backup na nuvem também está desligado).
 
-📦 APK pronto: [`apk/FiltroOAB-v1.6.apk`](apk/FiltroOAB-v1.6.apk) (Android 8 ou mais novo)
+📦 APK pronto: [`apk/FiltroOAB-v1.7.apk`](apk/FiltroOAB-v1.7.apk) (Android 8 ou mais novo)
 
 ## Como funciona
 - Ao importar, o app pergunta o **nome do advogado** daquele TXT (dá pra mudar depois pelo menu ⋮).
@@ -42,6 +42,17 @@ APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados 
 - **Filtros persistentes**: a busca, os filtros e a ordenação de cada TXT (e do "Todos") ficam guardados no aparelho e
   continuam lá depois de fechar o app.
 - **Todos**: junta os clientes de todos os TXT numa lista só. O app também avisa quando o mesmo processo aparece em outro TXT.
+
+## Menu de baixo e Ajustes (v1.7)
+
+- **Barra fixa embaixo**: Início · Clientes · Arquivados · Lixeira · Ajustes (com contadores).
+- **Senha do app** (4 a 6 números): guardada só como hash, nunca o número. Pede ao abrir e ao voltar
+  depois de um tempo (na hora, 1, 5 ou 15 min). 5 erros = espera 30 s. Esqueceu: só apagando os dados do app.
+- **Digital / rosto** para destravar (quem confere é o próprio Android, nada sai do celular).
+- **Esconder a tela**: fica preta nos apps recentes e bloqueia print.
+- **WhatsApp**: escolher WhatsApp normal ou Business, e uma **mensagem pronta** com `{primeiro}` ou `{nome}` do cliente.
+- **Tema** claro, escuro ou igual ao celular.
+- **Dados**: quanto ocupa no aparelho e "Apagar tudo" (pede para digitar APAGAR).
 
 ## Compilar
 Precisa de JDK 17+ e do Android SDK (platform 35). Para manter a mesma assinatura (e assim atualizar o app sem perder os dados),
