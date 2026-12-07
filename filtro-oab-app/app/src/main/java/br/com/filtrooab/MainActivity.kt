@@ -21,6 +21,9 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Cria o ViewModel AQUI, fora de qualquer leitura de estado do Compose.
+        // (Na 1.7 ele nascia dentro do snapshotFlow abaixo, que é só-leitura, e o app fechava ao abrir.)
+        val vm = this.vm
         enableEdgeToEdge()
         if (savedInstanceState == null) receber(intent)
         setContent { App(vm) }
