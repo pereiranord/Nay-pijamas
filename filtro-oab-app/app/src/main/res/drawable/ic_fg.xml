@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- folha -->
+    <path android:fillColor="#F6F4EF"
+        android:pathData="M34,28h28l12,12v40a4,4 0,0 1,-4 4H34a4,4 0,0 1,-4 -4V32a4,4 0,0 1,4 -4z"/>
+    <path android:fillColor="#C9A86A" android:pathData="M62,28v12h12z"/>
+    <path android:fillColor="#1F3A5F" android:pathData="M37,46h22v3H37zM37,53h18v3H37z"/>
+    <!-- funil -->
+    <path android:fillColor="#C9A86A"
+        android:pathData="M48,60h30l-11,13v10l-8,4V73z"/>
+</vector>

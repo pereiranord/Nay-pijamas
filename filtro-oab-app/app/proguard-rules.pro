@@ -1,0 +1,4 @@
+-keepattributes *Annotation*, InnerClasses
+-keep,includedescriptorclasses class br.com.filtrooab.core.**$$serializer { *; }
+-keepclassmembers class br.com.filtrooab.core.** { *** Companion; }
+-keepclasseswithmembers class br.com.filtrooab.core.** { kotlinx.serialization.KSerializer serializer(...); }

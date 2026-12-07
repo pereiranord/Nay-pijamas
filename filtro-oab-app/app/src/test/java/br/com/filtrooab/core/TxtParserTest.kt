@@ -1,0 +1,91 @@
+package br.com.filtrooab.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TxtParserTest {
+    private fun recurso(nome: String) =
+        javaClass.classLoader!!.getResource(nome)!!.readText()
+
+    @Test
+    fun exemplo() {
+        val r = TxtParser.parse(recurso("exemplo_ficticio.txt"))
+        assertEquals("000000/SP", r.cabecalho.valor("OAB"))
+        assertEquals("DRA. EXEMPLO FICTICIA", r.cabecalho.valor("NOME"))
+        assertEquals(3, r.processos.size)
+
+        val p1 = r.processos[0]
+        assertEquals("0001234-56.2025.8.26.0100", p1.numero)
+        assertEquals("https://exemplo.invalid/processo/0001234", p1.link)
+        assertEquals("TJSP", p1.tribunal)
+        assertEquals(15000.0, p1.valor!!, 0.001)
+        assertEquals(Conv.data("10/03/2025"), p1.dataInicio)
+        assertEquals("Conclusos para despacho", p1.campos.valor("DESCRICAO"))
+        assertEquals("20/11/2026", p1.campos.valor("DATA"))
+        assertEquals(1, p1.ativo.size)
+        assertEquals("MARIA FICTICIA DA SILVA", p1.ativo[0].nome)
+        assertEquals(47, p1.ativo[0].idade)
+        assertEquals(listOf("5511988880001", "551133330002", "5521977770003"), p1.ativo[0].telefones)
+        assertEquals(1, p1.passivo.size)
+        assertEquals("EMPRESA FICTICIA S.A.", p1.passivo[0].nome)
+        assertEquals(listOf("ADVOGADO DA EMPRESA"), p1.passivo[0].advogados)
+
+        val p2 = r.processos[1]
+        assertEquals(1250000.50, p2.valor!!, 0.001)
+        assertEquals(3500.0, p2.ativo[0].renda!!, 0.001)
+        assertEquals(62, p2.idade)
+        assertEquals("Juntada de petição: manifestação da parte", p2.campos.valor("DESCRICAO"))
+        assertTrue(p2.ativo[0].advogados.isEmpty())
+
+        val p3 = r.processos[2]
+        assertEquals(2, p3.ativo.size)
+        assertEquals("ANA FICTICIA, CARLOS FICTICIO", p3.clienteNome)
+        assertEquals(1800.0, p3.renda!!, 0.001)
+        assertTrue(p3.ativo[0].telefones.isEmpty())
+        assertEquals(listOf("5531987654321"), p3.telefones)
+        assertNull(p3.passivo[0].doc)
+    }
+
+    @Test
+    fun modeloVazioNaoQuebra() {
+        val r = TxtParser.parse(recurso("modelo_vazio.txt"))
+        assertEquals(2, r.processos.size)
+        assertTrue(r.processos.all { it.telefones.isEmpty() })
+        assertEquals(1, r.processos[1].ativo.size)
+        assertTrue(r.processos[1].ativo[0].campos.any { it.chave == "RENDA" })
+    }
+
+    @Test
+    fun filtros() {
+        val r = TxtParser.parse(recurso("exemplo_ficticio.txt"))
+        val itens = r.processos.map { Item(1, it) }
+        assertEquals(listOf(1, 0, 2), Filtragem.aplicar(itens, Filtro(ordem = Ordem.VALOR_DESC)).map { it.p.idx })
+        assertEquals(1, Filtragem.aplicar(itens, Filtro(valorMin = 100000.0)).size)
+        assertEquals(2, Filtragem.aplicar(itens, Filtro(texto = "fictícia")).size) // sem acento
+        assertEquals(1, Filtragem.aplicar(itens, Filtro(texto = "98888")).size)  // telefone
+        assertEquals(1, Filtragem.aplicar(itens, Filtro(texto = "11111111111")).size) // CPF sem pontos
+        assertEquals(2, Filtragem.aplicar(itens, Filtro(rendaMin = 1000.0)).size)
+        assertEquals(1, Filtragem.aplicar(itens, Filtro(idadeMin = 40, idadeMax = 50)).size)
+        assertEquals(2, Filtragem.aplicar(itens, Filtro(tribunais = setOf("TJSP"))).size)
+        assertEquals(1, Filtragem.aplicar(itens, Filtro(comRenda = Tri.NAO)).size)
+        assertEquals(
+            1,
+            Filtragem.aplicar(itens, Filtro(regras = listOf(Regra("PASSIVO › NOME", Operador.CONTEM, "banco")))).size,
+        )
+        assertEquals(
+            listOf(2),
+            Filtragem.aplicar(itens, Filtro(inicioAte = Conv.data("31/12/2023"))).map { it.p.idx },
+        )
+    }
+
+    @Test
+    fun conversoes() {
+        assertEquals(1500.0, Conv.dinheiro("R$ 1.500")!!, 0.0)
+        assertEquals(12.5, Conv.dinheiro("12.50")!!, 0.0)
+        assertEquals(listOf("5511987654321", "5521912345678"), Conv.telefones(listOf("1. 📞 (11) 98765-4321 / +55 21 91234-5678")))
+        assertTrue(Conv.telefones(listOf("1. 📞 (**) *****-****")).isEmpty())
+        assertEquals("(11) 98765-4321", Conv.foneFormatado("5511987654321"))
+    }
+}

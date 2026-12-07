@@ -1,0 +1,349 @@
+package br.com.filtrooab.ui
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import br.com.filtrooab.AppVM
+import br.com.filtrooab.OrdemArquivos
+import br.com.filtrooab.Tela
+import br.com.filtrooab.core.ArquivoTxt
+import br.com.filtrooab.core.Conv
+import br.com.filtrooab.core.Status
+import br.com.filtrooab.core.contagem
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TelaInicio(vm: AppVM, importar: () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Filtro de Clientes", fontWeight = FontWeight.Bold)
+                        Text("Consultas OAB", fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f))
+                    }
+                },
+                actions = {
+                    if (vm.arquivos.isNotEmpty()) {
+                        TextButton(onClick = { vm.abrir(Tela.Lista(null)) }) {
+                            Icon(Icons.Default.Groups, null, tint = Color.White)
+                            Text("  Todos", color = Color.White)
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Marinho, titleContentColor = Color.White,
+                ),
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = importar,
+                icon = { Icon(Icons.Default.UploadFile, null) },
+                text = { Text("Importar TXT") },
+                containerColor = Dourado, contentColor = Color(0xFF2A1E08),
+            )
+        },
+    ) { pad ->
+        when {
+            vm.carregando -> Box(Modifier.fillMaxSize().padding(pad), Alignment.Center) { CircularProgressIndicator() }
+            vm.arquivos.isEmpty() -> Vazio(Modifier.padding(pad), importar)
+            else -> ListaArquivos(vm, pad)
+        }
+    }
+}
+
+@Composable
+private fun Vazio(modifier: Modifier, importar: () -> Unit) {
+    Column(
+        modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(Icons.Default.UploadFile, null, Modifier.size(72.dp), tint = Marinho.copy(alpha = 0.6f))
+        Spacer(Modifier.height(16.dp))
+        Text("Nenhum TXT ainda", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Toque em \"Importar TXT\" e escolha o relatório da consulta OAB.\n" +
+                "Você também pode abrir o .txt direto do WhatsApp com \"Abrir com → Filtro OAB\".",
+            textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(20.dp))
+        Button(onClick = importar) { Text("Importar TXT") }
+        Spacer(Modifier.height(28.dp))
+        AvisoPrivacidade()
+    }
+}
+
+@Composable
+fun AvisoPrivacidade() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.Lock, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.secondary)
+        Text(
+            "  Tudo fica só neste aparelho. O app não usa internet.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ListaArquivos(vm: AppVM, pad: PaddingValues) {
+    val lista = vm.arquivosOrdenados()
+    LazyColumn(
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = pad.calculateTopPadding() + 10.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item { Resumo(vm) }
+        item {
+            OutlinedTextField(
+                value = vm.buscaArquivos, onValueChange = { vm.buscaArquivos = it },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                placeholder = { Text("Buscar TXT por nome, OAB, #id…") },
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                trailingIcon = {
+                    if (vm.buscaArquivos.isNotEmpty()) IconButton(onClick = { vm.buscaArquivos = "" }) { Icon(Icons.Default.Close, null) }
+                },
+                shape = RoundedCornerShape(14.dp),
+            )
+        }
+        item {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OrdemArquivos.entries.forEach { o ->
+                    FilterChip(selected = vm.ordemArquivos == o, onClick = { vm.ordemArquivos = o }, label = { Text(o.rotulo) })
+                }
+            }
+        }
+        items(lista, key = { it.id }) { a -> CartaoArquivo(a, vm) }
+        item { Box(Modifier.fillMaxWidth().padding(top = 8.dp), Alignment.Center) { AvisoPrivacidade() } }
+    }
+}
+
+@Composable
+private fun Resumo(vm: AppVM) {
+    val todos = vm.arquivos.flatMap { it.processos }
+    val feitos = todos.count { it.status != Status.PENDENTE }
+    Card(colors = CardDefaults.cardColors(containerColor = Marinho), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Numero("${vm.arquivos.size}", "TXTs")
+                Numero("${todos.size}", "clientes")
+                Numero("${todos.sumOf { it.telefones.size }}", "telefones")
+                Numero(Conv.reaisCurto(todos.sumOf { it.valor ?: 0.0 }), "em causas")
+            }
+            Spacer(Modifier.height(12.dp))
+            LinearProgressIndicator(
+                progress = { if (todos.isEmpty()) 0f else feitos.toFloat() / todos.size },
+                modifier = Modifier.fillMaxWidth().height(6.dp),
+                color = Dourado, trackColor = Color.White.copy(alpha = 0.2f),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text("$feitos de ${todos.size} já trabalhados", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun Numero(v: String, r: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(v, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text(r, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
+    }
+}
+
+private val FMT_DATA = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR"))
+
+@Composable
+private fun CartaoArquivo(a: ArquivoTxt, vm: AppVM) {
+    var menu by remember { mutableStateOf(false) }
+    var renomear by remember { mutableStateOf(false) }
+    var excluir by remember { mutableStateOf(false) }
+    val total = a.processos.size
+    val pend = a.contagem(Status.PENDENTE)
+
+    Card(
+        onClick = { vm.abrir(Tela.Lista(a.id)) },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        elevation = CardDefaults.cardElevation(1.dp),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(8.dp)) {
+                    Text(
+                        a.codigo, Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                if (!a.salvo) {
+                    Surface(color = Color(0xFFFFE0B2), shape = RoundedCornerShape(8.dp)) {
+                        Row(Modifier.padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Warning, null, Modifier.size(12.dp), tint = Color(0xFF8A4B00))
+                            Text(" não salvo", fontSize = 11.sp, color = Color(0xFF8A4B00))
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Text(FMT_DATA.format(Date(a.importadoEm)), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Opções") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (!a.salvo) DropdownMenuItem(
+                            text = { Text("Salvar no aparelho") }, leadingIcon = { Icon(Icons.Default.Save, null) },
+                            onClick = { menu = false; vm.salvarNoAparelho(a.id) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Renomear") }, leadingIcon = { Icon(Icons.Default.Edit, null) },
+                            onClick = { menu = false; renomear = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Excluir") }, leadingIcon = { Icon(Icons.Default.Delete, null) },
+                            onClick = { menu = false; excluir = true },
+                        )
+                    }
+                }
+            }
+            Text(a.titulo, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (a.oab.isNotBlank() || a.advogado.isNotBlank()) {
+                Text(
+                    listOf(a.oab.takeIf { it.isNotBlank() }?.let { "OAB $it" }, a.advogado.takeIf { it.isNotBlank() })
+                        .filterNotNull().joinToString("  ·  "),
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Info(Icons.Default.Groups, "$total clientes")
+                Info(Icons.Default.Phone, "${a.totalTelefones}")
+                Spacer(Modifier.weight(1f))
+                Text(Conv.reaisCurto(a.valorTotal), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+            Spacer(Modifier.height(10.dp))
+            BarraStatus(a)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "${total - pend} trabalhados  ·  $pend não foram",
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+
+    if (renomear) {
+        var nome by remember { mutableStateOf(a.apelido.ifBlank { a.titulo }) }
+        AlertDialog(
+            onDismissRequest = { renomear = false },
+            title = { Text("Renomear ${a.codigo}") },
+            text = { OutlinedTextField(nome, { nome = it }, singleLine = true) },
+            confirmButton = { Button(onClick = { vm.renomear(a.id, nome); renomear = false }) { Text("Salvar") } },
+            dismissButton = { TextButton(onClick = { renomear = false }) { Text("Cancelar") } },
+        )
+    }
+    if (excluir) {
+        AlertDialog(
+            onDismissRequest = { excluir = false },
+            title = { Text("Excluir ${a.codigo}?") },
+            text = { Text("Os ${a.processos.size} clientes deste TXT, com status e anotações, serão apagados do aparelho.") },
+            confirmButton = {
+                Button(onClick = { vm.excluir(a.id); excluir = false }) { Text("Excluir") }
+            },
+            dismissButton = { TextButton(onClick = { excluir = false }) { Text("Cancelar") } },
+        )
+    }
+}
+
+@Composable
+private fun Info(icon: androidx.compose.ui.graphics.vector.ImageVector, t: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(" $t", fontSize = 13.sp)
+    }
+}
+
+/** Barra segmentada com a proporção de cada status. */
+@Composable
+fun BarraStatus(a: ArquivoTxt) {
+    val total = a.processos.size.coerceAtLeast(1)
+    Row(
+        Modifier.fillMaxWidth().height(8.dp)
+            .then(Modifier.padding(0.dp)),
+    ) {
+        Status.entries.forEach { s ->
+            val n = a.contagem(s)
+            if (n > 0) {
+                Box(
+                    Modifier.weight(n.toFloat() / total).height(8.dp)
+                        .padding(end = 1.dp)
+                        .then(Modifier),
+                ) {
+                    Surface(color = s.color(), shape = RoundedCornerShape(2.dp), modifier = Modifier.fillMaxSize()) {}
+                }
+            }
+        }
+    }
+}

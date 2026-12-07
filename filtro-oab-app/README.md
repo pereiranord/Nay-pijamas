@@ -1,0 +1,34 @@
+# Filtro OAB — app Android para organizar clientes dos TXT de consulta OAB
+
+APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados nunca saem do aparelho
+(o backup na nuvem também está desligado).
+
+📦 APK pronto: [`apk/FiltroOAB-v1.0.apk`](apk/FiltroOAB-v1.0.apk) (Android 8 ou mais novo)
+
+## Como funciona
+- **Importar TXT** (ou "Abrir com → Filtro OAB" direto do WhatsApp). Cada TXT vira um arquivo com ID: `TXT #001`, `TXT #002`…
+- Depois de ler o arquivo o app pergunta: **Salvar no aparelho** ou **Só visualizar** (este some ao fechar o app; dá pra salvar depois pelo menu ⋮).
+- O leitor pega o que vem **antes dos `:`** como categoria e o que vem **depois** como valor.
+  Cada `PROCESSO:` abre um bloco novo e a linha `---` fecha o bloco. `· NOME:` dentro do polo ativo/passivo começa uma pessoa nova
+  (dá pra ter várias pessoas por polo). As linhas sem `:` continuam o campo anterior, por exemplo a lista `1. 📞 (11) 99999-9999`.
+  Todos os telefones viram botões que abrem o WhatsApp, além do botão de ligar e do de copiar.
+- **Tela inicial**: resumo geral e lista de TXT, ordenada por mais recentes, mais clientes, menos clientes, maior valor, mais pendentes…
+- **Dentro do TXT**: busca (nome, CPF com ou sem pontos, telefone, nº do processo, advogado), chips de status com contagem,
+  ordenação e um **filtro avançado** com estas opções:
+  - faixas de valor da causa, renda e idade (com atalhos)
+  - período da data de início e do último movimento
+  - tribunal, classe, assunto e órgão julgador (com contagem)
+  - tem telefone / renda / idade
+  - **regras livres sobre qualquer categoria do TXT** (contém, não contém, é igual, preenchido, vazio)
+- **Status do cliente**: Não foi · Já foi · Retornar · Fechado · Descartado. Também dá pra favoritar, escrever anotações e
+  marcar vários de uma vez (segurar o dedo num cartão).
+- **Todos**: junta os clientes de todos os TXT numa lista só. O app também avisa quando o mesmo processo aparece em outro TXT.
+
+## Compilar
+Precisa de JDK 17+ e do Android SDK (platform 35). Para manter a mesma assinatura (e assim atualizar o app sem perder os dados),
+coloque `filtrooab.jks` e `keystore.properties` em `app/keystore/`. Esses arquivos **não** vão para o git.
+```
+./gradlew assembleRelease        # app/build/outputs/apk/release/app-release.apk
+./gradlew testDebugUnitTest      # testes do leitor/filtros + capturas de tela
+```
+`exemplo/exemplo_ficticio.txt` traz um TXT de exemplo com dados inventados.

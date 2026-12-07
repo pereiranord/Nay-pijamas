@@ -1,0 +1,193 @@
+package br.com.filtrooab
+
+import android.app.Application
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import br.com.filtrooab.core.ArquivoTxt
+import br.com.filtrooab.core.Filtro
+import br.com.filtrooab.core.Item
+import br.com.filtrooab.core.Processo
+import br.com.filtrooab.core.Status
+import br.com.filtrooab.core.TxtParser
+import br.com.filtrooab.data.Repositorio
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
+import java.nio.charset.StandardCharsets
+
+sealed interface Tela {
+    data object Inicio : Tela
+    /** arquivoId = null -> todos os clientes de todos os TXT */
+    data class Lista(val arquivoId: Int?) : Tela
+    data class Detalhe(val arquivoId: Int, val idx: Int) : Tela
+}
+
+enum class OrdemArquivos(val rotulo: String) {
+    RECENTES("Mais recentes"), ANTIGOS("Mais antigos"), MAIS_CLIENTES("Mais clientes"),
+    MENOS_CLIENTES("Menos clientes"), MAIOR_VALOR("Maior valor"), MAIS_PENDENTES("Mais pendentes"), NOME("Nome A–Z"),
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AppVM(app: Application) : AndroidViewModel(app) {
+    private val repo = Repositorio(app.filesDir)
+    private val escrita = Dispatchers.IO.limitedParallelism(1)
+
+    val arquivos = mutableStateListOf<ArquivoTxt>()
+    var carregando by mutableStateOf(true)
+    val pilha = mutableStateListOf<Tela>(Tela.Inicio)
+    val filtros = mutableStateMapOf<Int, Filtro>()          // -1 = todos
+    var ordemArquivos by mutableStateOf(OrdemArquivos.RECENTES)
+    var buscaArquivos by mutableStateOf("")
+
+    /** TXTs lidos esperando a escolha "salvar no aparelho" ou "só visualizar". */
+    val pendentes = mutableStateListOf<ArquivoTxt>()
+    var aviso by mutableStateOf<String?>(null)
+
+    init {
+        viewModelScope.launch {
+            val l = withContext(Dispatchers.IO) { repo.carregarTodos() }
+            arquivos.addAll(l)
+            carregando = false
+        }
+    }
+
+    val telaAtual: Tela get() = pilha.last()
+    fun abrir(t: Tela) { pilha.add(t) }
+    fun voltar(): Boolean = if (pilha.size > 1) { pilha.removeAt(pilha.lastIndex); true } else false
+
+    fun arquivo(id: Int) = arquivos.firstOrNull { it.id == id }
+
+    fun itens(arquivoId: Int?): List<Item> =
+        if (arquivoId == null) arquivos.flatMap { a -> a.processos.map { Item(a.id, it) } }
+        else arquivo(arquivoId)?.let { a -> a.processos.map { Item(a.id, it) } }.orEmpty()
+
+    fun filtro(arquivoId: Int?) = filtros[arquivoId ?: -1] ?: Filtro()
+    fun setFiltro(arquivoId: Int?, f: Filtro) { filtros[arquivoId ?: -1] = f }
+
+    /** Em quais outros TXT o mesmo número de processo aparece. */
+    fun repetidoEm(numero: String, exceto: Int): List<ArquivoTxt> =
+        if (numero.isBlank()) emptyList()
+        else arquivos.filter { a -> a.id != exceto && a.processos.any { it.numero == numero } }
+
+    // ---------- importação ----------
+
+    fun importar(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            for (u in uris) {
+                try {
+                    val (nome, texto) = withContext(Dispatchers.IO) { ler(u) }
+                    val r = withContext(Dispatchers.Default) { TxtParser.parse(texto) }
+                    if (r.processos.isEmpty()) {
+                        aviso = "\"$nome\": nenhum bloco de PROCESSO encontrado."
+                        continue
+                    }
+                    val id = withContext(Dispatchers.IO) { repo.novoId() }
+                    pendentes += ArquivoTxt(
+                        id = id, nomeArquivo = nome, importadoEm = System.currentTimeMillis(),
+                        cabecalho = r.cabecalho, processos = r.processos, salvo = false,
+                    )
+                } catch (e: Exception) {
+                    aviso = "Não consegui ler o arquivo: ${e.message ?: e.javaClass.simpleName}"
+                }
+            }
+        }
+    }
+
+    fun confirmarImportacao(a: ArquivoTxt, salvar: Boolean) {
+        pendentes.remove(a)
+        val novo = a.copy(salvo = salvar)
+        arquivos.add(0, novo)
+        if (salvar) viewModelScope.launch(escrita) { repo.salvar(novo) }
+        abrir(Tela.Lista(novo.id))
+    }
+
+    fun descartarImportacao(a: ArquivoTxt) { pendentes.remove(a) }
+
+    private fun ler(u: Uri): Pair<String, String> {
+        val cr = getApplication<Application>().contentResolver
+        var nome = "arquivo.txt"
+        cr.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0)?.let { nome = it }
+        }
+        val bytes = cr.openInputStream(u)?.use { it.readBytes() } ?: error("arquivo vazio")
+        val texto = try {
+            StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes)).toString()
+        } catch (_: CharacterCodingException) {
+            String(bytes, charset("windows-1252"))
+        }
+        return nome to texto
+    }
+
+    // ---------- alterações ----------
+
+    private fun trocar(novo: ArquivoTxt) {
+        val i = arquivos.indexOfFirst { it.id == novo.id }
+        if (i < 0) return
+        arquivos[i] = novo
+        if (novo.salvo) viewModelScope.launch(escrita) { repo.salvar(novo) }
+    }
+
+    fun alterarProcessos(arquivoId: Int, idxs: Set<Int>, f: (Processo) -> Processo) {
+        val a = arquivo(arquivoId) ?: return
+        trocar(a.copy(processos = a.processos.map { if (it.idx in idxs) f(it) else it }))
+    }
+
+    fun alterarProcesso(arquivoId: Int, idx: Int, f: (Processo) -> Processo) =
+        alterarProcessos(arquivoId, setOf(idx), f)
+
+    fun marcar(itens: Collection<Pair<Int, Int>>, s: Status) {
+        val agora = System.currentTimeMillis()
+        itens.groupBy({ it.first }, { it.second }).forEach { (arq, idxs) ->
+            alterarProcessos(arq, idxs.toSet()) { it.copy(status = s, statusEm = agora) }
+        }
+    }
+
+    fun salvarNoAparelho(id: Int) {
+        val a = arquivo(id) ?: return
+        trocar(a.copy(salvo = true))
+        aviso = "${a.codigo} salvo neste aparelho."
+    }
+
+    fun renomear(id: Int, nome: String) {
+        val a = arquivo(id) ?: return
+        trocar(a.copy(apelido = nome.trim()))
+    }
+
+    fun excluir(id: Int) {
+        arquivos.removeAll { it.id == id }
+        filtros.remove(id)
+        pilha.removeAll { (it is Tela.Lista && it.arquivoId == id) || (it is Tela.Detalhe && it.arquivoId == id) }
+        if (pilha.isEmpty()) pilha.add(Tela.Inicio)
+        viewModelScope.launch(escrita) { repo.excluir(id) }
+    }
+
+    fun arquivosOrdenados(): List<ArquivoTxt> {
+        val q = br.com.filtrooab.core.Conv.busca(buscaArquivos.trim())
+        val base = if (q.isEmpty()) arquivos.toList() else arquivos.filter {
+            br.com.filtrooab.core.Conv.busca("${it.codigo} ${it.titulo} ${it.oab} ${it.advogado} ${it.nomeArquivo}").contains(q)
+        }
+        return when (ordemArquivos) {
+            OrdemArquivos.RECENTES -> base.sortedByDescending { it.importadoEm }
+            OrdemArquivos.ANTIGOS -> base.sortedBy { it.importadoEm }
+            OrdemArquivos.MAIS_CLIENTES -> base.sortedByDescending { it.processos.size }
+            OrdemArquivos.MENOS_CLIENTES -> base.sortedBy { it.processos.size }
+            OrdemArquivos.MAIOR_VALOR -> base.sortedByDescending { it.valorTotal }
+            OrdemArquivos.MAIS_PENDENTES -> base.sortedByDescending { a -> a.processos.count { it.status == Status.PENDENTE } }
+            OrdemArquivos.NOME -> base.sortedBy { br.com.filtrooab.core.Conv.busca(it.titulo) }
+        }
+    }
+}

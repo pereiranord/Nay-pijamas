@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FiltroOAB" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#1F3A5F</item>
+        <item name="android:windowBackground">@color/fundo</item>
+    </style>
+    <color name="fundo">#F6F4EF</color>
+    <color name="ic_bg">#1F3A5F</color>
+</resources>
