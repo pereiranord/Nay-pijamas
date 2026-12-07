@@ -81,16 +81,6 @@ fun PainelFiltros(
 ) {
     val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val f = filtro
-    val tribunais = remember(todos) { contar(todos) { it.p.tribunal } }
-    val classes = remember(todos) { contar(todos) { it.p.classe } }
-    val assuntos = remember(todos) { contar(todos) { it.p.assunto } }
-    val orgaos = remember(todos) { contar(todos) { it.p.orgao } }
-    val advogados = remember(todos) {
-        todos.flatMap { it.p.advogadosCliente }.groupBy { it.chave }
-            .map { (k, l) -> Triple(k, l.first(), l.size) }.sortedByDescending { it.third }
-    }
-    val categorias = remember(todos) { Filtragem.categorias(todos) }
-
     ModalBottomSheet(onDismissRequest = onFechar, sheetState = estado) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).navigationBarsPadding(),
@@ -100,111 +90,7 @@ fun PainelFiltros(
                 TextButton(onClick = { onMudar(Filtro(texto = f.texto)) }) { Text("Limpar tudo") }
             }
 
-            Secao("Ordenar por (pode marcar vários)")
-            SeletorOrdem(f, onMudar)
-
-            Secao("Status")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Status.entries.forEach { s ->
-                    FilterChip(
-                        selected = s in f.status,
-                        onClick = { onMudar(f.copy(status = if (s in f.status) f.status - s else f.status + s)) },
-                        label = { Text(s.rotulo) },
-                    )
-                }
-                FilterChip(selected = f.favoritos, onClick = { onMudar(f.copy(favoritos = !f.favoritos)) }, label = { Text("★ Favoritos") })
-            }
-
-            Secao("Valor da causa (R$)")
-            FaixaNumero(f.valorMin, f.valorMax, decimal = true) { a, b -> onMudar(f.copy(valorMin = a, valorMax = b)) }
-            Atalhos(
-                listOf("até 5 mil" to (null to 5_000.0), "5–50 mil" to (5_000.0 to 50_000.0), "50 mil+" to (50_000.0 to null), "1 mi+" to (1_000_000.0 to null)),
-            ) { (a, b) -> onMudar(f.copy(valorMin = a, valorMax = b)) }
-
-            Secao("Renda (R$)")
-            FaixaNumero(f.rendaMin, f.rendaMax, decimal = true) { a, b -> onMudar(f.copy(rendaMin = a, rendaMax = b)) }
-
-            Secao("Idade")
-            FaixaNumero(f.idadeMin?.toDouble(), f.idadeMax?.toDouble(), decimal = false) { a, b ->
-                onMudar(f.copy(idadeMin = a?.toInt(), idadeMax = b?.toInt()))
-            }
-            Atalhos(
-                listOf("até 30" to (null to 30.0), "30–45" to (30.0 to 45.0), "45–60" to (45.0 to 60.0), "60+" to (60.0 to null)),
-            ) { (a, b) -> onMudar(f.copy(idadeMin = a?.toInt(), idadeMax = b?.toInt())) }
-
-            Secao("Data de início")
-            FaixaData(f.inicioDe, f.inicioAte) { a, b -> onMudar(f.copy(inicioDe = a, inicioAte = b)) }
-
-            Secao("Data do último movimento")
-            FaixaData(f.ultMovDe, f.ultMovAte) { a, b -> onMudar(f.copy(ultMovDe = a, ultMovAte = b)) }
-
-            Secao("Contato e dados")
-            LinhaTri("Tem telefone", f.comTelefone) { onMudar(f.copy(comTelefone = it)) }
-            LinhaTri("Tem renda", f.comRenda) { onMudar(f.copy(comRenda = it)) }
-            LinhaTri("Tem idade", f.comIdade) { onMudar(f.copy(comIdade = it)) }
-            LinhaTri("Tem advogado", f.comAdvogado) { onMudar(f.copy(comAdvogado = it)) }
-
-            if (advogados.isNotEmpty()) {
-                Secao("Advogado do cliente")
-                Text("Toque para ver só os clientes desse advogado.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(4.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    advogados.forEach { (chave, adv, n) ->
-                        FilterChip(
-                            selected = chave in f.advogados,
-                            onClick = { onMudar(f.copy(advogados = if (chave in f.advogados) f.advogados - chave else f.advogados + chave)) },
-                            label = {
-                                Column(Modifier.padding(vertical = 4.dp)) {
-                                    Text("${adv.rotulo} ($n)", maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                                    adv.doc?.let { Text("CPF $it", fontSize = 11.sp) }
-                                }
-                            },
-                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                                containerColor = AdvFundo, labelColor = AdvTexto,
-                                selectedContainerColor = AdvTexto, selectedLabelColor = androidx.compose.ui.graphics.Color.White,
-                            ),
-                        )
-                    }
-                }
-            }
-
-            if (tribunais.isNotEmpty()) {
-                Secao("Tribunal")
-                Escolhas(tribunais, f.tribunais) { onMudar(f.copy(tribunais = it)) }
-            }
-            if (classes.isNotEmpty()) {
-                Secao("Classe")
-                Escolhas(classes, f.classes) { onMudar(f.copy(classes = it)) }
-            }
-            if (assuntos.isNotEmpty()) {
-                Secao("Assunto")
-                Escolhas(assuntos, f.assuntos) { onMudar(f.copy(assuntos = it)) }
-            }
-            if (orgaos.isNotEmpty()) {
-                Secao("Órgão julgador")
-                Escolhas(orgaos, f.orgaos) { onMudar(f.copy(orgaos = it)) }
-            }
-
-            Secao("Regras por qualquer categoria do TXT")
-            Text(
-                "Escolha qualquer campo que vem antes dos \":\" no TXT e diga o que procurar.",
-                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(6.dp))
-            f.regras.forEachIndexed { i, r ->
-                CartaoRegra(r, categorias,
-                    onMudar = { nova -> onMudar(f.copy(regras = f.regras.toMutableList().also { it[i] = nova })) },
-                    onRemover = { onMudar(f.copy(regras = f.regras.toMutableList().also { it.removeAt(i) })) },
-                )
-                Spacer(Modifier.height(6.dp))
-            }
-            OutlinedButton(
-                onClick = {
-                    val padrao = categorias.firstOrNull { it.endsWith("NOME") } ?: categorias.firstOrNull() ?: "PROCESSO › PROCESSO"
-                    onMudar(f.copy(regras = f.regras + Regra(padrao, Operador.CONTEM)))
-                },
-            ) { Icon(Icons.Default.Add, null); Text("  Adicionar regra") }
-
+            CamposFiltro(todos, f, onMudar)
             Spacer(Modifier.height(20.dp))
             Button(onClick = onFechar, modifier = Modifier.fillMaxWidth().height(50.dp)) {
                 Text("Ver $resultado clientes", fontSize = 16.sp)
@@ -438,4 +324,144 @@ fun PainelOrdem(filtro: Filtro, onMudar: (Filtro) -> Unit, onFechar: () -> Unit)
             Spacer(Modifier.height(16.dp))
         }
     }
+}
+
+/**
+ * Todos os campos do filtro avançado. Usado no "Filtro avançado" e também no "Filtro de exclusão",
+ * para que os dois tenham exatamente as mesmas opções.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CamposFiltro(
+    todos: List<Item>,
+    f: Filtro,
+    onMudar: (Filtro) -> Unit,
+    mostrarOrdem: Boolean = true,
+    mostrarBusca: Boolean = false,
+    textoAdvogado: String = "Toque para ver só os clientes desse advogado.",
+) {
+    val tribunais = remember(todos) { contar(todos) { it.p.tribunal } }
+    val classes = remember(todos) { contar(todos) { it.p.classe } }
+    val assuntos = remember(todos) { contar(todos) { it.p.assunto } }
+    val orgaos = remember(todos) { contar(todos) { it.p.orgao } }
+    val advogados = remember(todos) {
+        todos.flatMap { it.p.advogadosCliente }.groupBy { it.chave }
+            .map { (k, l) -> Triple(k, l.first(), l.size) }.sortedByDescending { it.third }
+    }
+    val categorias = remember(todos) { Filtragem.categorias(todos) }
+
+    if (mostrarOrdem) {
+        Secao("Ordenar por (pode marcar vários)")
+        SeletorOrdem(f, onMudar)
+    }
+    if (mostrarBusca) {
+        Secao("Texto")
+        OutlinedTextField(
+            f.texto, { onMudar(f.copy(texto = it)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Nome, CPF, telefone, processo, advogado…") },
+        )
+    }
+
+    Secao("Status")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Status.entries.forEach { s ->
+            FilterChip(
+                selected = s in f.status,
+                onClick = { onMudar(f.copy(status = if (s in f.status) f.status - s else f.status + s)) },
+                label = { Text(s.rotulo) },
+            )
+        }
+        FilterChip(selected = f.favoritos, onClick = { onMudar(f.copy(favoritos = !f.favoritos)) }, label = { Text("★ Favoritos") })
+    }
+
+    Secao("Valor da causa (R$)")
+    FaixaNumero(f.valorMin, f.valorMax, decimal = true) { a, b -> onMudar(f.copy(valorMin = a, valorMax = b)) }
+    Atalhos(
+        listOf("até 5 mil" to (null to 5_000.0), "5–50 mil" to (5_000.0 to 50_000.0), "50 mil+" to (50_000.0 to null), "1 mi+" to (1_000_000.0 to null)),
+    ) { (a, b) -> onMudar(f.copy(valorMin = a, valorMax = b)) }
+
+    Secao("Renda (R$)")
+    FaixaNumero(f.rendaMin, f.rendaMax, decimal = true) { a, b -> onMudar(f.copy(rendaMin = a, rendaMax = b)) }
+
+    Secao("Idade")
+    FaixaNumero(f.idadeMin?.toDouble(), f.idadeMax?.toDouble(), decimal = false) { a, b ->
+        onMudar(f.copy(idadeMin = a?.toInt(), idadeMax = b?.toInt()))
+    }
+    Atalhos(
+        listOf("até 30" to (null to 30.0), "30–45" to (30.0 to 45.0), "45–60" to (45.0 to 60.0), "60+" to (60.0 to null)),
+    ) { (a, b) -> onMudar(f.copy(idadeMin = a?.toInt(), idadeMax = b?.toInt())) }
+
+    Secao("Data de início")
+    FaixaData(f.inicioDe, f.inicioAte) { a, b -> onMudar(f.copy(inicioDe = a, inicioAte = b)) }
+
+    Secao("Data do último movimento")
+    FaixaData(f.ultMovDe, f.ultMovAte) { a, b -> onMudar(f.copy(ultMovDe = a, ultMovAte = b)) }
+
+    Secao("Contato e dados")
+    LinhaTri("Tem telefone", f.comTelefone) { onMudar(f.copy(comTelefone = it)) }
+    LinhaTri("Tem renda", f.comRenda) { onMudar(f.copy(comRenda = it)) }
+    LinhaTri("Tem idade", f.comIdade) { onMudar(f.copy(comIdade = it)) }
+    LinhaTri("Tem advogado", f.comAdvogado) { onMudar(f.copy(comAdvogado = it)) }
+
+    if (advogados.isNotEmpty()) {
+        Secao("Advogado do cliente")
+        Text(textoAdvogado, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            advogados.forEach { (chave, adv, n) ->
+                FilterChip(
+                    selected = chave in f.advogados,
+                    onClick = { onMudar(f.copy(advogados = if (chave in f.advogados) f.advogados - chave else f.advogados + chave)) },
+                    label = {
+                        Column(Modifier.padding(vertical = 4.dp)) {
+                            Text("${adv.rotulo} ($n)", maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                            adv.doc?.let { Text("CPF $it", fontSize = 11.sp) }
+                        }
+                    },
+                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                        containerColor = AdvFundo, labelColor = AdvTexto,
+                        selectedContainerColor = AdvTexto, selectedLabelColor = androidx.compose.ui.graphics.Color.White,
+                    ),
+                )
+            }
+        }
+    }
+
+    if (tribunais.isNotEmpty()) {
+        Secao("Tribunal")
+        Escolhas(tribunais, f.tribunais) { onMudar(f.copy(tribunais = it)) }
+    }
+    if (classes.isNotEmpty()) {
+        Secao("Classe")
+        Escolhas(classes, f.classes) { onMudar(f.copy(classes = it)) }
+    }
+    if (assuntos.isNotEmpty()) {
+        Secao("Assunto")
+        Escolhas(assuntos, f.assuntos) { onMudar(f.copy(assuntos = it)) }
+    }
+    if (orgaos.isNotEmpty()) {
+        Secao("Órgão julgador")
+        Escolhas(orgaos, f.orgaos) { onMudar(f.copy(orgaos = it)) }
+    }
+
+    Secao("Regras por qualquer categoria do TXT")
+    Text(
+        "Escolha qualquer campo que vem antes dos \":\" no TXT e diga o que procurar.",
+        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(6.dp))
+    f.regras.forEachIndexed { i, r ->
+        CartaoRegra(r, categorias,
+            onMudar = { nova -> onMudar(f.copy(regras = f.regras.toMutableList().also { it[i] = nova })) },
+            onRemover = { onMudar(f.copy(regras = f.regras.toMutableList().also { it.removeAt(i) })) },
+        )
+        Spacer(Modifier.height(6.dp))
+    }
+    OutlinedButton(
+        onClick = {
+            val padrao = categorias.firstOrNull { it.endsWith("NOME") } ?: categorias.firstOrNull() ?: "PROCESSO › PROCESSO"
+            onMudar(f.copy(regras = f.regras + Regra(padrao, Operador.CONTEM)))
+        },
+    ) { Icon(Icons.Default.Add, null); Text("  Adicionar regra") }
+
 }

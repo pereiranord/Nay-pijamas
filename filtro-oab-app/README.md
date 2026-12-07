@@ -3,7 +3,7 @@
 APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados nunca saem do aparelho
 (o backup na nuvem também está desligado).
 
-📦 APK pronto: [`apk/FiltroOAB-v1.4.apk`](apk/FiltroOAB-v1.4.apk) (Android 8 ou mais novo)
+📦 APK pronto: [`apk/FiltroOAB-v1.5.apk`](apk/FiltroOAB-v1.5.apk) (Android 8 ou mais novo)
 
 ## Como funciona
 - Ao importar, o app pergunta o **nome do advogado** daquele TXT (dá pra mudar depois pelo menu ⋮).
@@ -34,7 +34,9 @@ APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados 
   telefones, valor em causas, progresso e contagem por status.
 - **Filtro de exclusão** (ícone da lixeira com linhas): manda de uma vez para a lixeira quem não tem renda (vazia ou 0), quem tem renda
   abaixo/acima de um valor, sem idade, idade abaixo/acima, sem telefone, valor da causa baixo ou um status. Também dá para excluir
-  os clientes da lista filtrada, ou manter só eles.
+  os clientes da lista filtrada, ou manter só eles. A aba **"Filtros completos"** tem todas as opções do filtro avançado
+  (advogado, tribunal, classe, assunto, órgão, valor, renda, idade, datas, texto, regras livres) com **"Excluir esses"** ou
+  **"Manter só esses"**. Ex.: manter só os clientes de um advogado, inclusive os processos que têm 2 advogados.
 - **Lixeira de 30 dias** para clientes e TXTs inteiros: restaurar, apagar de vez ou esvaziar. Depois de 30 dias o item some sozinho.
 - **Arquivar TXT** (menu ⋮): sai da lista principal e dos totais e fica no ícone de caixa (Arquivados) da barra de cima.
 - **Filtros persistentes**: a busca, os filtros e a ordenação de cada TXT (e do "Todos") ficam guardados no aparelho e

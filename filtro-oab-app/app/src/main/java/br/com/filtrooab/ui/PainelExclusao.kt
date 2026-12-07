@@ -1,6 +1,15 @@
 package br.com.filtrooab.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import br.com.filtrooab.core.Filtro
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -66,23 +75,43 @@ fun PainelExclusao(
     onFechar: () -> Unit,
 ) {
     val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var aba by remember { mutableStateOf(0) }
     var e by remember { mutableStateOf(Exclusao()) }
+    var fx by remember { mutableStateOf(Filtro()) }
+    var manterSo by remember { mutableStateOf(false) }
     var confirmar by remember { mutableStateOf<List<Item>?>(null) }
-    val alvo = remember(todos, e) { Filtragem.paraExcluir(todos, e) }
+    val alvoRapido = remember(todos, e) { Filtragem.paraExcluir(todos, e) }
+    val alvoFiltro = remember(todos, fx, manterSo) { Filtragem.paraExcluirPorFiltro(todos, fx, manterSo) }
 
     ModalBottomSheet(onDismissRequest = onFechar, sheetState = estado) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Delete, null, tint = Vermelho)
                 Text("  Filtro de exclusão", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                if (!e.vazia) TextButton(onClick = { e = Exclusao() }) { Text("Limpar") }
+                val podeLimpar = if (aba == 0) !e.vazia else !fx.vazio
+                if (podeLimpar) TextButton(onClick = { if (aba == 0) e = Exclusao() else fx = Filtro() }) { Text("Limpar") }
             }
             Text(
-                "Marque as regras. Quem cair em qualquer uma vai para a lixeira, onde fica $DIAS_LIXEIRA dias e pode ser restaurado. " +
-                    "Renda vazia ou R$ 0 conta como \"sem renda\".",
+                "Quem for excluído vai para a lixeira, onde fica $DIAS_LIXEIRA dias e pode ser restaurado.",
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(10.dp))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf("Regras rápidas", "Filtros completos").forEachIndexed { i, t ->
+                    SegmentedButton(
+                        selected = aba == i, onClick = { aba = i },
+                        shape = SegmentedButtonDefaults.itemShape(i, 2), label = { Text(t, fontSize = 13.sp) },
+                    )
+                }
+            }
 
+            AnimatedContent(targetState = aba, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "aba") { a ->
+              Column {
+                if (a == 0) {
+            Text(
+                "Quem cair em qualquer regra marcada é excluído. Renda vazia ou R$ 0 conta como \"sem renda\".",
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
+            )
             Titulo("Renda")
             Marcar("Excluir quem não tem renda (vazia ou 0)", e.semRenda) { e = e.copy(semRenda = it) }
             NumeroRegra("Excluir renda abaixo de R$", e.rendaAbaixo) { e = e.copy(rendaAbaixo = it) }
@@ -108,30 +137,35 @@ fun PainelExclusao(
                     )
                 }
             }
-
             Spacer(Modifier.height(16.dp))
-            if (alvo.isNotEmpty()) {
-                Text("Serão excluídos:", fontWeight = FontWeight.SemiBold)
-                alvo.take(5).forEach {
-                    Text(
-                        "• ${it.p.clienteNome} — renda ${Conv.reais(it.p.renda)}",
-                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            Previa(alvoRapido, todos.size, if (e.vazia) "Marque uma regra" else null) { confirmar = alvoRapido }
+                } else {
+            Spacer(Modifier.height(10.dp))
+            Text("O que fazer com quem bate nos filtros abaixo:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf("Excluir esses", "Manter só esses").forEachIndexed { i, t ->
+                    SegmentedButton(
+                        selected = manterSo == (i == 1), onClick = { manterSo = i == 1 },
+                        shape = SegmentedButtonDefaults.itemShape(i, 2), label = { Text(t, fontSize = 13.sp) },
                     )
                 }
-                if (alvo.size > 5) Text("… e mais ${alvo.size - 5}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
             }
-            Button(
-                onClick = { confirmar = alvo },
-                enabled = alvo.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Vermelho),
-            ) {
-                Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(if (e.vazia) "Marque uma regra" else "Mandar ${alvo.size} de ${todos.size} para a lixeira", fontSize = 15.sp)
+            Text(
+                if (manterSo) "Fica só quem bater em TODOS os filtros marcados; o resto vai para a lixeira. " +
+                    "Ex.: marque um advogado para deixar só os clientes dele (inclusive os processos que têm 2 advogados)."
+                else "Vai para a lixeira quem bater em TODOS os filtros marcados.",
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
+            )
+            CamposFiltro(
+                todos, fx, { fx = it }, mostrarOrdem = false, mostrarBusca = true,
+                textoAdvogado = if (manterSo) "Toque nos advogados que vão FICAR." else "Toque nos advogados cujos clientes vão SAIR.",
+            )
+            Spacer(Modifier.height(16.dp))
+            Previa(alvoFiltro, todos.size, if (fx.vazio) "Marque algum filtro" else null) { confirmar = alvoFiltro }
+                }
+              }
             }
-
             Spacer(Modifier.height(16.dp))
             HorizontalDivider()
             Spacer(Modifier.height(10.dp))
@@ -202,5 +236,37 @@ private fun NumeroRegra(t: String, v: Double?, decimal: Boolean = true, onMudar:
             keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
             placeholder = { Text(if (decimal) "1.000" else "60") },
         )
+    }
+}
+
+
+/** Prévia de quem vai sair + botão vermelho. */
+@Composable
+private fun Previa(alvo: List<Item>, total: Int, rotuloVazio: String?, onConfirmar: () -> Unit) {
+    if (alvo.isNotEmpty()) {
+        Text("Vão para a lixeira (${alvo.size} de $total):", fontWeight = FontWeight.SemiBold)
+        alvo.take(5).forEach {
+            val adv = it.p.advogadosCliente.joinToString(", ") { a -> a.rotulo }.ifBlank { "sem advogado" }
+            Text(
+                "• ${it.p.clienteNome} — $adv",
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+        if (alvo.size > 5) Text("… e mais ${alvo.size - 5}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+    } else if (rotuloVazio == null) {
+        Text("Ninguém bate nesses filtros.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+    }
+    Button(
+        onClick = onConfirmar,
+        enabled = alvo.isNotEmpty(),
+        modifier = Modifier.fillMaxWidth().height(50.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Vermelho),
+    ) {
+        Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(rotuloVazio ?: "Mandar ${alvo.size} de $total para a lixeira", fontSize = 15.sp)
     }
 }

@@ -130,6 +130,22 @@ data class Exclusao(
 }
 
 object Filtragem {
+    /** Quem bate no filtro (sem ordenar). */
+    fun correspondem(itens: List<Item>, f: Filtro): List<Item> =
+        semStatus(itens, f).let { l -> if (f.status.isEmpty()) l else l.filter { it.p.status in f.status } }
+
+    /**
+     * Exclusão com os mesmos filtros da busca avançada.
+     * manterSo = false: exclui quem bate. manterSo = true: exclui todo o resto.
+     */
+    fun paraExcluirPorFiltro(itens: List<Item>, f: Filtro, manterSo: Boolean): List<Item> {
+        if (f.vazio) return emptyList()
+        val bate = correspondem(itens, f)
+        if (!manterSo) return bate
+        val ficam = bate.map { it.arquivoId to it.p.idx }.toSet()
+        return itens.filter { (it.arquivoId to it.p.idx) !in ficam }
+    }
+
     fun paraExcluir(itens: List<Item>, e: Exclusao): List<Item> =
         if (e.vazia) emptyList() else itens.filter { e.pega(it.p) }
 

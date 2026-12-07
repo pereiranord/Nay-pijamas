@@ -160,6 +160,24 @@ class TxtParserTest {
     }
 
     @Test
+    fun exclusaoManterSoUmAdvogado() {
+        fun proc(i: Int, adv: String) = TxtParser.parse(
+            "PROCESSO: $i\nPOLO ATIVO:\n· NOME: CLIENTE $i\n· ADVOGADO: $adv\n---\n",
+        ).processos[0].copy(idx = i)
+        val itens = listOf(
+            proc(0, "ANA (CPF: 111.111.111-11); Advogado: BIA (CPF: 222.222.222-22)"), // 2 advogados, um é a ANA
+            proc(1, "ANA (CPF: 111.111.111-11)"),
+            proc(2, "CAIO (CPF: 333.333.333-33)"),
+            proc(3, ""),                                                                 // sem advogado
+        ).map { Item(1, it) }
+        val soAna = Filtro(advogados = setOf("111.111.111-11"))
+        assertEquals(listOf(2, 3), Filtragem.paraExcluirPorFiltro(itens, soAna, manterSo = true).map { it.p.idx })
+        assertEquals(listOf(0, 1), Filtragem.paraExcluirPorFiltro(itens, soAna, manterSo = false).map { it.p.idx })
+        assertTrue(Filtragem.paraExcluirPorFiltro(itens, Filtro(), manterSo = true).isEmpty()) // sem filtro não exclui nada
+        assertEquals(listOf(3), Filtragem.paraExcluirPorFiltro(itens, Filtro(comAdvogado = Tri.NAO), manterSo = false).map { it.p.idx })
+    }
+
+    @Test
     fun conversoes() {
         assertEquals(1500.0, Conv.dinheiro("R$ 1.500")!!, 0.0)
         assertEquals(12.5, Conv.dinheiro("12.50")!!, 0.0)
