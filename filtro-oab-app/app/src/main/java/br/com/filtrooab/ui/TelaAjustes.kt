@@ -173,26 +173,7 @@ fun TelaAjustes(vm: AppVM) {
                             }
                         }
                         Spacer(Modifier.height(14.dp))
-                        var texto by remember { mutableStateOf(cfg.mensagem) }
-                        OutlinedTextField(
-                            value = texto,
-                            onValueChange = { texto = it; vm.mudarConfig { c -> c.copy(mensagem = it) } },
-                            label = { Text("Mensagem pronta (opcional)") },
-                            placeholder = { Text("Olá, {primeiro}! Tudo bem?") },
-                            minLines = 2, modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text(
-                            "Já vem escrita ao abrir a conversa. Use {primeiro} ou {nome} para o nome do cliente.",
-                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
-                        )
-                        AnimatedVisibility(texto.isNotBlank(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                            Surface(color = ClienteFundo, shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(top = 10.dp).fillMaxWidth()) {
-                                Column(Modifier.padding(10.dp)) {
-                                    Text("Exemplo", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ClienteTexto)
-                                    Text(MensagemPronta.montar(texto, "MARIA DA SILVA SOUZA"), fontSize = 13.sp, color = ClienteTexto)
-                                }
-                            }
-                        }
+                        CampoMensagem(cfg.mensagem) { m -> vm.mudarConfig { it.copy(mensagem = m) } }
                     }
                 }
             }
@@ -329,6 +310,94 @@ private fun Escolha(atual: String, opcoes: List<String>, onEscolher: (Int) -> Un
         TextButton(onClick = { aberto = true }) { Text(atual.replace("Depois de ", ""), fontWeight = FontWeight.SemiBold) }
         DropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
             opcoes.forEachIndexed { i, o -> DropdownMenuItem(text = { Text(o) }, onClick = { onEscolher(i); aberto = false }) }
+        }
+    }
+}
+
+/** Rótulo curto de cada código, para os botões de inserir. */
+private val ROTULO_CODIGO = mapOf(
+    "primeiro" to "Primeiro nome", "nome" to "Nome completo", "valor" to "Valor da causa",
+    "processo" to "Nº do processo", "advogado" to "Advogado(a)", "oab" to "OAB",
+    "tribunal" to "Tribunal", "classe" to "Classe", "assunto" to "Assunto",
+    "orgao" to "Vara / órgão", "data" to "Data de início",
+)
+
+/** Processo fictício só para mostrar o exemplo da mensagem. */
+private val EXEMPLO_MSG: br.com.filtrooab.core.DadosMensagem by lazy {
+    fun c(k: String, v: String) = br.com.filtrooab.core.Campo(k, listOf(v))
+    val proc = br.com.filtrooab.core.Processo(
+        idx = 0,
+        campos = listOf(
+            c("PROCESSO", "1234567-89.2024.8.26.0100"), c("TRIBUNAL", "TJSP"),
+            c("CLASSE", "PROCEDIMENTO COMUM CIVEL"), c("ASSUNTO", "APOSENTADORIA POR IDADE"),
+            c("VALOR", "R$ 85.000,00"), c("DATA INICIO", "10/03/2024"), c("ORGAO JULGADOR", "2ª VARA CIVEL"),
+        ),
+        ativo = emptyList(), passivo = emptyList(),
+    )
+    val arq = br.com.filtrooab.core.ArquivoTxt(
+        id = 0, nomeArquivo = "exemplo.txt", advogadoInformado = "Dra. Ana Exemplo", importadoEm = 0,
+        cabecalho = listOf(c("OAB", "000000/SP")), processos = emptyList(),
+    )
+    br.com.filtrooab.core.DadosMensagem(nome = "MARIA DA SILVA SOUZA", processo = proc, arquivo = arq)
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun CampoMensagem(inicial: String, onMudar: (String) -> Unit) {
+    var campo by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(inicial)) }
+    fun mudar(v: androidx.compose.ui.text.input.TextFieldValue) {
+        val mudouTexto = v.text != campo.text
+        campo = v
+        if (mudouTexto) onMudar(v.text)
+    }
+    OutlinedTextField(
+        value = campo,
+        onValueChange = ::mudar,
+        label = { Text("Mensagem pronta (opcional)") },
+        placeholder = { Text("Olá, {primeiro}! Sou {advogado}, sobre o processo {processo}…") },
+        minLines = 3, modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        "Toque num código para colocar onde está o cursor. Ao abrir o WhatsApp, ele vira o dado do cliente.",
+        fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
+    )
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        MensagemPronta.CODIGOS.forEach { (codigo, _) ->
+            val (fonte, esc) = rememberPressao()
+            Surface(
+                onClick = {
+                    val ins = "{$codigo}"
+                    val sel = campo.selection
+                    val antes = campo.text.substring(0, sel.min)
+                    val depois = campo.text.substring(sel.max)
+                    // espaço antes, se estiver colado numa palavra
+                    val pre = if (antes.isNotEmpty() && !antes.last().isWhitespace() && antes.last() !in "([{") " " else ""
+                    val novo = antes + pre + ins + depois
+                    val cursor = (antes + pre + ins).length
+                    mudar(androidx.compose.ui.text.input.TextFieldValue(novo, androidx.compose.ui.text.TextRange(cursor)))
+                },
+                shape = RoundedCornerShape(50), color = ClienteFundo, interactionSource = fonte,
+                modifier = Modifier.escala(esc),
+            ) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("{$codigo}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ClienteTexto,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                    Spacer(Modifier.width(5.dp))
+                    Text(ROTULO_CODIGO[codigo].orEmpty(), fontSize = 11.sp, color = ClienteTexto.copy(alpha = 0.8f))
+                }
+            }
+        }
+    }
+    AnimatedVisibility(campo.text.isNotBlank(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        Surface(color = Color(0xFFDCF8C6), shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(top = 12.dp).fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Exemplo de como chega no WhatsApp", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ClienteTexto)
+                Spacer(Modifier.height(4.dp))
+                Text(MensagemPronta.montar(campo.text, EXEMPLO_MSG), fontSize = 14.sp, color = Color(0xFF1B1B1B))
+            }
         }
     }
 }

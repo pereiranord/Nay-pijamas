@@ -232,6 +232,9 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
             }
             items(lista, key = { "${it.arquivoId}-${it.p.idx}" }) { item ->
                 val chave = item.arquivoId to item.p.idx
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalMsg provides br.com.filtrooab.core.DadosMensagem(processo = item.p, arquivo = vm.arquivo(item.arquivoId)),
+                ) {
                 CartaoCliente(
                     item = item,
                     mostrarTxt = arquivoId == null,
@@ -248,6 +251,7 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
                         fadeInSpec = tween(250), placementSpec = spring(stiffness = Spring.StiffnessMediumLow), fadeOutSpec = tween(150),
                     ),
                 )
+                }
             }
         }
     }

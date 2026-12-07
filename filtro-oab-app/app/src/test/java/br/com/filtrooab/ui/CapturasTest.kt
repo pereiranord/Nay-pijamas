@@ -3,6 +3,7 @@ package br.com.filtrooab.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import br.com.filtrooab.AppVM
 import br.com.filtrooab.Tela
@@ -79,12 +80,15 @@ class CapturasTest {
     @Test fun detalhe() = tela("3_detalhe", Tela.Detalhe(1, 0))
     @Test fun ajustes() {
         val vm = vm()
-        vm.mudarConfig { br.com.filtrooab.core.Senha.criar(it, "2580").copy(mensagem = "Olá, {primeiro}! Tudo bem?") }
+        vm.mudarConfig { br.com.filtrooab.core.Senha.criar(it, "2580").copy(mensagem = "Olá, {primeiro}! Sou {advogado}, sobre o processo {processo} ({valor}).") }
         vm.bloqueado = false
         vm.irPara(br.com.filtrooab.Aba.AJUSTES)
         regra.setContent { App(vm) }
         regra.waitForIdle()
         regra.onRoot().captureRoboImage("capturas/8_ajustes.png")
+        regra.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("Exemplo de como chega no WhatsApp"))
+        regra.waitForIdle()
+        regra.onRoot().captureRoboImage("capturas/10_mensagem.png")
     }
     @Test fun bloqueio() {
         val vm = vm()

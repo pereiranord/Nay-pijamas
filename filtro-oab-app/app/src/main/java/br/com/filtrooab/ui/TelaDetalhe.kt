@@ -150,7 +150,9 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
 
             // ---- polo ativo (o cliente) ----
             p.ativo.forEachIndexed { i, parte ->
-                CartaoParte(if (p.ativo.size > 1) "Polo ativo ${i + 1}/${p.ativo.size}" else "Polo ativo", parte, destaque = true, ordem = n++)
+                androidx.compose.runtime.CompositionLocalProvider(LocalMsg provides br.com.filtrooab.core.DadosMensagem(processo = p, arquivo = arq)) {
+                    CartaoParte(if (p.ativo.size > 1) "Polo ativo ${i + 1}/${p.ativo.size}" else "Polo ativo", parte, destaque = true, ordem = n++)
+                }
             }
 
             // ---- processo ----
@@ -194,7 +196,9 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
 
             // ---- polo passivo ----
             p.passivo.forEachIndexed { i, parte ->
-                CartaoParte(if (p.passivo.size > 1) "Polo passivo ${i + 1}/${p.passivo.size}" else "Polo passivo", parte, destaque = false, ordem = n++)
+                androidx.compose.runtime.CompositionLocalProvider(LocalMsg provides br.com.filtrooab.core.DadosMensagem(processo = p, arquivo = arq)) {
+                    CartaoParte(if (p.passivo.size > 1) "Polo passivo ${i + 1}/${p.passivo.size}" else "Polo passivo", parte, destaque = false, ordem = n++)
+                }
             }
 
             // ---- outros campos desconhecidos ----

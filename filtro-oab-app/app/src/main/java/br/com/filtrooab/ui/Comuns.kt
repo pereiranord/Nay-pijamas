@@ -65,6 +65,9 @@ fun TemaApp(escuro: Boolean = isSystemInDarkTheme(), content: @Composable () -> 
 /** Ajustes atuais, para os botões de WhatsApp saberem qual app e qual mensagem usar. */
 val LocalConfig = androidx.compose.runtime.staticCompositionLocalOf { br.com.filtrooab.core.Config() }
 
+/** Processo e TXT em volta de um botão de WhatsApp, para a mensagem pronta usar {valor}, {processo}, {advogado}... */
+val LocalMsg = androidx.compose.runtime.compositionLocalOf { br.com.filtrooab.core.DadosMensagem() }
+
 fun Status.color() = Color(cor)
 
 @Composable
@@ -81,8 +84,9 @@ fun PilulaStatus(s: Status, modifier: Modifier = Modifier) {
 @Composable
 fun BotaoWhats(fone: String, ctx: Context, compacto: Boolean = false, nome: String? = null) {
     val cfg = LocalConfig.current
+    val dados = LocalMsg.current.copy(nome = nome)
     Surface(
-        onClick = { abrirWhatsApp(ctx, fone, cfg, nome) },
+        onClick = { abrirWhatsApp(ctx, fone, cfg, dados) },
         color = VerdeWhats.copy(alpha = 0.12f),
         shape = RoundedCornerShape(50),
     ) {
@@ -104,9 +108,13 @@ fun BotaoLigar(fone: String, ctx: Context) {
     }
 }
 
-fun abrirWhatsApp(ctx: Context, fone: String, cfg: br.com.filtrooab.core.Config = br.com.filtrooab.core.Config(), nome: String? = null) {
+fun abrirWhatsApp(
+    ctx: Context, fone: String,
+    cfg: br.com.filtrooab.core.Config = br.com.filtrooab.core.Config(),
+    dados: br.com.filtrooab.core.DadosMensagem = br.com.filtrooab.core.DadosMensagem(),
+) {
     val d = if (fone.startsWith("55")) fone else "55$fone"
-    val msg = br.com.filtrooab.core.MensagemPronta.montar(cfg.mensagem, nome)
+    val msg = br.com.filtrooab.core.MensagemPronta.montar(cfg.mensagem, dados)
     val url = "https://wa.me/$d" + if (msg.isNotEmpty()) "?text=" + Uri.encode(msg) else ""
     val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
     // tenta o app escolhido nos Ajustes; se não tiver instalado, abre o que houver

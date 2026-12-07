@@ -40,4 +40,34 @@ class ConfigTest {
         assertEquals("Olá! Tudo bem?", MensagemPronta.montar("Olá {primeiro}! Tudo bem?", null))
         assertEquals("", MensagemPronta.montar("  ", "JOAO"))
     }
+
+    @Test fun mensagemComDadosDoProcesso() {
+        val txt = javaClass.classLoader!!.getResource("exemplo_ficticio.txt")!!.readText()
+        val r = TxtParser.parse(txt)
+        val p = r.processos.first { it.valor != null }
+        val arq = ArquivoTxt(1, "x.txt", advogadoInformado = "Dra. Ana Exemplo", importadoEm = 0, cabecalho = r.cabecalho, processos = r.processos)
+        val d = DadosMensagem(nome = "MARIA DA SILVA SOUZA", processo = p, arquivo = arq)
+        val m = MensagemPronta.montar(
+            "Olá, {primeiro}! Sou {advogado} (OAB {oab}).\nProcesso {processo}, valor {valor}, iniciado em {data}.",
+            d,
+        )
+        assertEquals(
+            "Olá, Maria! Sou Dra. Ana Exemplo (OAB ${arq.oab.trim()}).\n" +
+                "Processo ${p.numero}, valor ${Conv.reais(p.valor)}, iniciado em ${Conv.dataTexto(p.dataInicio)}.",
+            m,
+        )
+        // maiúscula, acento, espaços, colchetes e apelidos
+        assertEquals(p.numero, MensagemPronta.montar("[ Processo ]", d))
+        assertEquals(Conv.reais(p.valor), MensagemPronta.montar("{Valor da causa}", d))
+        assertEquals(Conv.reais(p.valor), MensagemPronta.montar("{causa}", d))
+        assertEquals(p.numero, MensagemPronta.montar("{número}", d))
+        // código desconhecido fica como está; texto sem código não muda
+        assertEquals("Oi {xyz}", MensagemPronta.montar("Oi {xyz}", d))
+        // sem valor no processo: some sem deixar espaço sobrando
+        val semValor = d.copy(processo = p.copy(campos = p.campos.filter { it.chave != "VALOR" }))
+        assertEquals("Valor:.", MensagemPronta.montar("Valor: {valor} .", semValor))
+        // advogado em maiúsculas no TXT vira nome bonito
+        val arqMaiusc = arq.copy(advogadoInformado = "", cabecalho = listOf(Campo("NOME", listOf("JOANA DE SOUZA"))))
+        assertEquals("Joana de Souza", MensagemPronta.montar("{advogado}", d.copy(arquivo = arqMaiusc)))
+    }
 }

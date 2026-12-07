@@ -3,7 +3,7 @@
 APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados nunca saem do aparelho
 (o backup na nuvem também está desligado).
 
-📦 APK pronto: [`apk/FiltroOAB-v1.7.1.apk`](apk/FiltroOAB-v1.7.1.apk) (Android 8 ou mais novo)
+📦 APK pronto: [`apk/FiltroOAB-v1.8.apk`](apk/FiltroOAB-v1.8.apk) (Android 8 ou mais novo)
 
 ## Como funciona
 - Ao importar, o app pergunta o **nome do advogado** daquele TXT (dá pra mudar depois pelo menu ⋮).
@@ -50,7 +50,9 @@ APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados 
   depois de um tempo (na hora, 1, 5 ou 15 min). 5 erros = espera 30 s. Esqueceu: só apagando os dados do app.
 - **Digital / rosto** para destravar (quem confere é o próprio Android, nada sai do celular).
 - **Esconder a tela**: fica preta nos apps recentes e bloqueia print.
-- **WhatsApp**: escolher WhatsApp normal ou Business, e uma **mensagem pronta** com `{primeiro}` ou `{nome}` do cliente.
+- **WhatsApp**: escolher WhatsApp normal ou Business, e uma **mensagem pronta** com códigos que viram os dados do cliente:
+  `{primeiro}` `{nome}` `{valor}` `{processo}` `{advogado}` `{oab}` `{tribunal}` `{classe}` `{assunto}` `{orgao}` `{data}`.
+  Aceita também `[código]`, maiúscula/acento e apelidos (`{causa}`, `{número}`, `{vara}`, `{meunome}`). Nos Ajustes, é só tocar no código para inserir.
 - **Tema** claro, escuro ou igual ao celular.
 - **Dados**: quanto ocupa no aparelho e "Apagar tudo" (pede para digitar APAGAR).
 

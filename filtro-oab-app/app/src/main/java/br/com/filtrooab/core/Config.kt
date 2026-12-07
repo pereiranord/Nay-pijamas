@@ -67,18 +67,83 @@ object Senha {
     private fun String.unhex() = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 }
 
-/** Mensagem pronta do WhatsApp: troca {nome} e {primeiro} pelo nome do cliente. */
+/** O que a mensagem pronta pode usar: o cliente, o processo e o TXT (advogado). */
+data class DadosMensagem(
+    val nome: String? = null,
+    val processo: Processo? = null,
+    val arquivo: ArquivoTxt? = null,
+)
+
+/**
+ * Mensagem pronta do WhatsApp: troca os códigos entre chaves pelo dado do cliente.
+ * Aceita {código} ou [código], com ou sem acento, maiúscula ou minúscula.
+ */
 object MensagemPronta {
+    /** código -> explicação (aparece nos Ajustes como botões para inserir). */
+    val CODIGOS: List<Pair<String, String>> = listOf(
+        "primeiro" to "Primeiro nome do cliente",
+        "nome" to "Nome completo do cliente",
+        "valor" to "Valor da causa",
+        "processo" to "Número do processo",
+        "advogado" to "Nome do advogado do TXT",
+        "oab" to "OAB do TXT",
+        "tribunal" to "Tribunal",
+        "classe" to "Classe do processo",
+        "assunto" to "Assunto",
+        "orgao" to "Órgão julgador / vara",
+        "data" to "Data de início do processo",
+    )
+
     fun nomeBonito(nome: String): String =
         nome.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ") { p ->
             if (p in setOf("da", "de", "do", "das", "dos", "e")) p else p.replaceFirstChar { it.titlecase() }
         }
 
-    fun montar(modelo: String, nome: String?): String {
-        if (modelo.isBlank()) return ""
-        val completo = nome?.let { nomeBonito(it) }.orEmpty()
-        val primeiro = completo.substringBefore(' ')
-        return modelo.replace("{nome}", completo).replace("{primeiro}", primeiro)
-            .replace(Regex("[ \\t]+([,.!?])"), "$1").replace(Regex("[ \\t]{2,}"), " ").trim()
+    private fun bonitoSeMaiusculo(t: String) = if (t.any { it.isLowerCase() }) t.trim() else nomeBonito(t)
+
+    /** Outros jeitos de escrever o mesmo código. */
+    private val APELIDOS = mapOf(
+        "primeironome" to "primeiro", "cliente" to "nome", "nomecompleto" to "nome",
+        "causa" to "valor", "valordacausa" to "valor", "valorcausa" to "valor",
+        "numero" to "processo", "numerodoprocesso" to "processo", "numeroprocesso" to "processo", "n" to "processo",
+        "adv" to "advogado", "advogada" to "advogado", "meunome" to "advogado",
+        "vara" to "orgao", "orgaojulgador" to "orgao", "datainicio" to "data", "inicio" to "data",
+    )
+
+    fun valorDe(codigoEscrito: String, d: DadosMensagem): String? {
+        val codigo = APELIDOS[codigoEscrito] ?: codigoEscrito
+        val completo = d.nome?.let { nomeBonito(it) }.orEmpty()
+        val p = d.processo
+        return when (codigo) {
+            "primeiro" -> completo.substringBefore(' ')
+            "nome" -> completo
+            "valor" -> p?.valor?.let { Conv.reais(it) }.orEmpty()
+            "processo" -> p?.numero.orEmpty()
+            "advogado" -> d.arquivo?.advogado?.let { bonitoSeMaiusculo(it) }.orEmpty()
+            "oab" -> d.arquivo?.oab?.trim().orEmpty()
+            "tribunal" -> p?.tribunal.orEmpty()
+            "classe" -> p?.classe?.let { bonitoSeMaiusculo(it) }.orEmpty()
+            "assunto" -> p?.assunto?.let { bonitoSeMaiusculo(it) }.orEmpty()
+            "orgao" -> p?.orgao?.let { bonitoSeMaiusculo(it) }.orEmpty()
+            "data" -> p?.dataInicio?.let { Conv.dataTexto(it) }.orEmpty()
+            else -> null // código desconhecido: deixa como foi escrito
+        }
     }
+
+    private val CODIGO = Regex("""[{\[]\s*([^{}\[\]\n]{1,20}?)\s*[}\]]""")
+
+    fun montar(modelo: String, d: DadosMensagem): String {
+        if (modelo.isBlank()) return ""
+        val trocado = CODIGO.replace(modelo) { m ->
+            val chave = Conv.semAcento(m.groupValues[1]).lowercase().replace(" ", "")
+            valorDe(chave, d) ?: m.value
+        }
+        // limpa espaços que sobram quando um dado está vazio (sem mexer nas quebras de linha)
+        return trocado.lines().joinToString("\n") {
+            it.replace(Regex("[ \t]+([,.!?])"), "$1").replace(Regex("[ \t]{2,}"), " ").trimEnd()
+        }.trim()
+    }
+
+    /** Compatível com a versão anterior (só o nome). */
+    fun montar(modelo: String, nome: String?): String = montar(modelo, DadosMensagem(nome = nome))
 }
