@@ -26,6 +26,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.FilterList
@@ -91,6 +93,7 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
     }
     var abrirFiltros by remember { mutableStateOf(false) }
     var menuOrdem by remember { mutableStateOf(false) }
+    var abrirExclusao by remember { mutableStateOf(false) }
     val selecao: SnapshotStateList<Pair<Int, Int>> = remember { mutableStateListOf() }
     val estadoLista = rememberLazyListState()
 
@@ -113,6 +116,9 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
                     }
                 },
                 actions = {
+                    IconButton(onClick = { abrirExclusao = true }) {
+                        Icon(Icons.Default.DeleteSweep, "Filtro de exclusão", tint = Color.White)
+                    }
                     IconButton(onClick = { menuOrdem = true }) {
                         BadgedBox(badge = { if (f.ordens.isNotEmpty()) Badge(containerColor = Dourado) { Text("${f.ordens.size}") } }) {
                             Icon(Icons.AutoMirrored.Filled.Sort, "Ordenar", tint = Color.White)
@@ -136,6 +142,15 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = pad.calculateTopPadding() + 8.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            item {
+                if (arq != null) PainelResumo(
+                    "${arq.clientes.count { it.temRenda }}" to "com renda", arq.clientes,
+                    titulo = arq.advogado.ifBlank { arq.titulo },
+                ) else {
+                    val ativos = vm.ativos()
+                    PainelResumo("${ativos.size}" to "TXTs", ativos.flatMap { it.clientes }, titulo = "Todos os TXT ativos")
+                }
+            }
             item {
                 OutlinedTextField(
                     value = f.texto, onValueChange = { vm.setFiltro(arquivoId, f.copy(texto = it)) },
@@ -218,6 +233,15 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
         }
     }
 
+    if (abrirExclusao) {
+        PainelExclusao(
+            todos = todos,
+            listaAtual = lista,
+            onExcluir = { vm.paraLixeira(it.map { i -> i.arquivoId to i.p.idx }) },
+            onFechar = { abrirExclusao = false },
+        )
+    }
+
     if (menuOrdem) {
         PainelOrdem(filtro = f, onMudar = { vm.setFiltro(arquivoId, it) }, onFechar = { menuOrdem = false })
     }
@@ -244,6 +268,9 @@ private fun BarraSelecao(vm: AppVM, selecao: SnapshotStateList<Pair<Int, Int>>, 
             IconButton(onClick = {
                 selecao.clear(); selecao.addAll(lista.map { it.arquivoId to it.p.idx })
             }) { Icon(Icons.Default.SelectAll, "Selecionar todos") }
+            IconButton(onClick = { vm.paraLixeira(selecao.toList()); selecao.clear() }) {
+                Icon(Icons.Default.Delete, "Mandar para a lixeira")
+            }
             Box {
                 TextButton(onClick = { menu = true }) {
                     Icon(Icons.Default.DoneAll, null); Text("  Marcar")

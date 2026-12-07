@@ -92,7 +92,39 @@ data class Filtro(
         get() = if (ordens.isEmpty()) "Ordem do TXT" else ordens.joinToString(" + ") { it.rotulo }
 }
 
+/**
+ * Regras do "filtro de exclusão": o cliente vai para a lixeira se cair em QUALQUER regra marcada.
+ * Renda vazia ou 0 conta como "sem renda".
+ */
+data class Exclusao(
+    val semRenda: Boolean = false,
+    val rendaAbaixo: Double? = null,
+    val rendaAcima: Double? = null,
+    val semIdade: Boolean = false,
+    val idadeAbaixo: Int? = null,
+    val idadeAcima: Int? = null,
+    val semTelefone: Boolean = false,
+    val valorAbaixo: Double? = null,
+    val status: Set<Status> = emptySet(),
+) {
+    val vazia get() = this == Exclusao()
+
+    fun pega(p: Processo): Boolean =
+        (semRenda && !p.temRenda) ||
+            (rendaAbaixo != null && p.renda != null && p.renda < rendaAbaixo) ||
+            (rendaAcima != null && p.renda != null && p.renda > rendaAcima) ||
+            (semIdade && p.idade == null) ||
+            (idadeAbaixo != null && p.idade != null && p.idade < idadeAbaixo) ||
+            (idadeAcima != null && p.idade != null && p.idade > idadeAcima) ||
+            (semTelefone && p.telefones.isEmpty()) ||
+            (valorAbaixo != null && (p.valor ?: 0.0) < valorAbaixo) ||
+            (p.status in status)
+}
+
 object Filtragem {
+    fun paraExcluir(itens: List<Item>, e: Exclusao): List<Item> =
+        if (e.vazia) emptyList() else itens.filter { e.pega(it.p) }
+
 
     /** Todas as categorias encontradas, no formato usado pelas regras. */
     fun categorias(itens: List<Item>): List<String> {
@@ -156,7 +188,7 @@ object Filtragem {
                 (f.assuntos.isEmpty() || p.assunto in f.assuntos) &&
                 (f.orgaos.isEmpty() || p.orgao in f.orgaos) &&
                 tri(f.comTelefone, p.telefones.isNotEmpty()) &&
-                tri(f.comRenda, p.renda != null) &&
+                tri(f.comRenda, p.temRenda) &&
                 tri(f.comIdade, p.idade != null) &&
                 f.regras.all { regraOk(p, it) }
         }

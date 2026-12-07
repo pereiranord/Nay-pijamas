@@ -48,6 +48,8 @@ data class Processo(
     val nota: String = "",
     val favorito: Boolean = false,
     val statusEm: Long? = null,
+    /** Quando foi para a lixeira (null = não está na lixeira). */
+    val excluidoEm: Long? = null,
 ) {
     @Transient val numero: String = campos.valor("PROCESSO")?.lines()?.first()?.trim().orEmpty()
     @Transient val link: String? = campos.valor("LINK")?.lines()?.first()?.trim()
@@ -61,6 +63,8 @@ data class Processo(
     @Transient val telefones: List<String> = (ativo + passivo).flatMap { it.telefones }.distinct()
     @Transient val clienteNome: String = ativo.mapNotNull { it.nome }.joinToString(", ").ifBlank { "Sem nome" }
     @Transient val renda: Double? = ativo.mapNotNull { it.renda }.maxOrNull()
+    /** Renda vazia ou zero conta como "sem renda". */
+    @Transient val temRenda: Boolean = (renda ?: 0.0) > 0.0
     @Transient val idade: Int? = ativo.firstNotNullOfOrNull { it.idade }
     @Transient val textoBusca: String = Conv.busca(
         buildString {
@@ -86,14 +90,30 @@ data class ArquivoTxt(
     val cabecalho: List<Campo>,
     val processos: List<Processo>,
     val salvo: Boolean = true,
+    val arquivado: Boolean = false,
+    /** Quando o TXT inteiro foi para a lixeira. */
+    val excluidoEm: Long? = null,
 ) {
+    /** Clientes visíveis (fora da lixeira). */
+    @Transient val clientes: List<Processo> = processos.filter { it.excluidoEm == null }
+    @Transient val naLixeira: List<Processo> = processos.filter { it.excluidoEm != null }
     @Transient val titulo: String = apelido.ifBlank { nomeArquivo.removeSuffix(".txt").removeSuffix(".TXT") }
     @Transient val codigo: String = "TXT #" + id.toString().padStart(3, '0')
     @Transient val oab: String = cabecalho.valor("OAB").orEmpty()
     @Transient val advogado: String = advogadoInformado.ifBlank { cabecalho.valor("NOME").orEmpty() }
     @Transient val dataRelatorio: String = cabecalho.valor("DATA").orEmpty()
-    @Transient val totalTelefones: Int = processos.sumOf { it.telefones.size }
-    @Transient val valorTotal: Double = processos.sumOf { it.valor ?: 0.0 }
+    @Transient val totalTelefones: Int = clientes.sumOf { it.telefones.size }
+    @Transient val valorTotal: Double = clientes.sumOf { it.valor ?: 0.0 }
 }
 
-fun ArquivoTxt.contagem(s: Status) = processos.count { it.status == s }
+fun ArquivoTxt.contagem(s: Status) = clientes.count { it.status == s }
+
+const val DIAS_LIXEIRA = 30
+const val MS_DIA = 86_400_000L
+
+/** Dias que faltam para sumir da lixeira. */
+fun diasRestantes(excluidoEm: Long, agora: Long = System.currentTimeMillis()): Int =
+    (DIAS_LIXEIRA - ((agora - excluidoEm) / MS_DIA).toInt()).coerceAtLeast(0)
+
+fun venceu(excluidoEm: Long, agora: Long = System.currentTimeMillis()) =
+    agora - excluidoEm >= DIAS_LIXEIRA * MS_DIA

@@ -13,6 +13,8 @@ import androidx.lifecycle.viewModelScope
 import br.com.filtrooab.core.ArquivoTxt
 import br.com.filtrooab.core.Filtro
 import br.com.filtrooab.core.Item
+import br.com.filtrooab.core.DIAS_LIXEIRA
+import br.com.filtrooab.core.venceu
 import br.com.filtrooab.core.Processo
 import br.com.filtrooab.core.Status
 import br.com.filtrooab.core.TxtParser
@@ -31,6 +33,7 @@ sealed interface Tela {
     /** arquivoId = null -> todos os clientes de todos os TXT */
     data class Lista(val arquivoId: Int?) : Tela
     data class Detalhe(val arquivoId: Int, val idx: Int) : Tela
+    data object Lixeira : Tela
 }
 
 enum class OrdemArquivos(val rotulo: String) {
@@ -49,6 +52,7 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     val filtros = mutableStateMapOf<Int, Filtro>()          // -1 = todos
     var ordemArquivos by mutableStateOf(OrdemArquivos.RECENTES)
     var buscaArquivos by mutableStateOf("")
+    var verArquivados by mutableStateOf(false)
 
     /** TXTs lidos esperando a escolha "salvar no aparelho" ou "só visualizar". */
     val pendentes = mutableStateListOf<ArquivoTxt>()
@@ -59,6 +63,7 @@ class AppVM(app: Application) : AndroidViewModel(app) {
             val l = withContext(Dispatchers.IO) { repo.carregarTodos() }
             arquivos.addAll(l)
             carregando = false
+            limparLixeiraVencida()
         }
     }
 
@@ -69,8 +74,16 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     fun arquivo(id: Int) = arquivos.firstOrNull { it.id == id }
 
     fun itens(arquivoId: Int?): List<Item> =
-        if (arquivoId == null) arquivos.flatMap { a -> a.processos.map { Item(a.id, it) } }
-        else arquivo(arquivoId)?.let { a -> a.processos.map { Item(a.id, it) } }.orEmpty()
+        if (arquivoId == null) ativos().flatMap { a -> a.clientes.map { Item(a.id, it) } }
+        else arquivo(arquivoId)?.let { a -> a.clientes.map { Item(a.id, it) } }.orEmpty()
+
+    /** TXTs fora da lixeira e não arquivados. */
+    fun ativos() = arquivos.filter { it.excluidoEm == null && !it.arquivado }
+    fun arquivados() = arquivos.filter { it.excluidoEm == null && it.arquivado }
+    fun txtsNaLixeira() = arquivos.filter { it.excluidoEm != null }
+    fun clientesNaLixeira(): List<Item> =
+        arquivos.filter { it.excluidoEm == null }.flatMap { a -> a.naLixeira.map { Item(a.id, it) } }
+    fun totalNaLixeira() = txtsNaLixeira().size + clientesNaLixeira().size
 
     fun filtro(arquivoId: Int?) = filtros[arquivoId ?: -1] ?: Filtro()
     fun setFiltro(arquivoId: Int?, f: Filtro) { filtros[arquivoId ?: -1] = f }
@@ -78,7 +91,7 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     /** Em quais outros TXT o mesmo número de processo aparece. */
     fun repetidoEm(numero: String, exceto: Int): List<ArquivoTxt> =
         if (numero.isBlank()) emptyList()
-        else arquivos.filter { a -> a.id != exceto && a.processos.any { it.numero == numero } }
+        else arquivos.filter { a -> a.id != exceto && a.excluidoEm == null && a.clientes.any { it.numero == numero } }
 
     // ---------- importação ----------
 
@@ -172,7 +185,63 @@ class AppVM(app: Application) : AndroidViewModel(app) {
         trocar(a.copy(advogadoInformado = nome.trim()))
     }
 
+    fun arquivar(id: Int, sim: Boolean) {
+        val a = arquivo(id) ?: return
+        trocar(a.copy(arquivado = sim))
+        aviso = if (sim) "${a.codigo} arquivado." else "${a.codigo} voltou para a lista."
+    }
+
+    // ---------- lixeira (30 dias) ----------
+
+    /** Manda clientes para a lixeira. */
+    fun paraLixeira(itens: Collection<Pair<Int, Int>>) {
+        if (itens.isEmpty()) return
+        val agora = System.currentTimeMillis()
+        itens.groupBy({ it.first }, { it.second }).forEach { (arq, idxs) ->
+            alterarProcessos(arq, idxs.toSet()) { it.copy(excluidoEm = agora) }
+        }
+        aviso = "${itens.size} cliente(s) foram para a lixeira (ficam lá $DIAS_LIXEIRA dias)."
+    }
+
+    fun restaurarClientes(itens: Collection<Pair<Int, Int>>) {
+        itens.groupBy({ it.first }, { it.second }).forEach { (arq, idxs) ->
+            alterarProcessos(arq, idxs.toSet()) { it.copy(excluidoEm = null) }
+        }
+    }
+
+    fun apagarClientesDeVez(itens: Collection<Pair<Int, Int>>) {
+        itens.groupBy({ it.first }, { it.second }).forEach { (arq, idxs) ->
+            val a = arquivo(arq) ?: return@forEach
+            val s = idxs.toSet()
+            trocar(a.copy(processos = a.processos.filterNot { it.idx in s }))
+        }
+    }
+
+    /** Manda o TXT inteiro para a lixeira. */
     fun excluir(id: Int) {
+        val a = arquivo(id) ?: return
+        trocar(a.copy(excluidoEm = System.currentTimeMillis()))
+        pilha.removeAll { (it is Tela.Lista && it.arquivoId == id) || (it is Tela.Detalhe && it.arquivoId == id) }
+        if (pilha.isEmpty()) pilha.add(Tela.Inicio)
+        aviso = "${a.codigo} foi para a lixeira (fica lá $DIAS_LIXEIRA dias)."
+    }
+
+    fun restaurarTxt(id: Int) {
+        val a = arquivo(id) ?: return
+        trocar(a.copy(excluidoEm = null))
+    }
+
+    fun esvaziarLixeira() {
+        txtsNaLixeira().forEach { apagarTxtDeVez(it.id) }
+        apagarClientesDeVez(clientesNaLixeira().map { it.arquivoId to it.p.idx })
+    }
+
+    private fun limparLixeiraVencida() {
+        txtsNaLixeira().filter { venceu(it.excluidoEm!!) }.forEach { apagarTxtDeVez(it.id) }
+        apagarClientesDeVez(clientesNaLixeira().filter { venceu(it.p.excluidoEm!!) }.map { it.arquivoId to it.p.idx })
+    }
+
+    fun apagarTxtDeVez(id: Int) {
         arquivos.removeAll { it.id == id }
         filtros.remove(id)
         pilha.removeAll { (it is Tela.Lista && it.arquivoId == id) || (it is Tela.Detalhe && it.arquivoId == id) }
@@ -182,16 +251,17 @@ class AppVM(app: Application) : AndroidViewModel(app) {
 
     fun arquivosOrdenados(): List<ArquivoTxt> {
         val q = br.com.filtrooab.core.Conv.busca(buscaArquivos.trim())
-        val base = if (q.isEmpty()) arquivos.toList() else arquivos.filter {
+        val fonte = if (verArquivados) arquivados() else ativos()
+        val base = if (q.isEmpty()) fonte else fonte.filter {
             br.com.filtrooab.core.Conv.busca("${it.codigo} ${it.titulo} ${it.oab} ${it.advogado} ${it.nomeArquivo}").contains(q)
         }
         return when (ordemArquivos) {
             OrdemArquivos.RECENTES -> base.sortedByDescending { it.importadoEm }
             OrdemArquivos.ANTIGOS -> base.sortedBy { it.importadoEm }
-            OrdemArquivos.MAIS_CLIENTES -> base.sortedByDescending { it.processos.size }
-            OrdemArquivos.MENOS_CLIENTES -> base.sortedBy { it.processos.size }
+            OrdemArquivos.MAIS_CLIENTES -> base.sortedByDescending { it.clientes.size }
+            OrdemArquivos.MENOS_CLIENTES -> base.sortedBy { it.clientes.size }
             OrdemArquivos.MAIOR_VALOR -> base.sortedByDescending { it.valorTotal }
-            OrdemArquivos.MAIS_PENDENTES -> base.sortedByDescending { a -> a.processos.count { it.status == Status.PENDENTE } }
+            OrdemArquivos.MAIS_PENDENTES -> base.sortedByDescending { a -> a.clientes.count { it.status == Status.PENDENTE } }
             OrdemArquivos.ADVOGADO -> base.sortedBy { br.com.filtrooab.core.Conv.busca(it.advogado) }
             OrdemArquivos.NOME -> base.sortedBy { br.com.filtrooab.core.Conv.busca(it.titulo) }
         }

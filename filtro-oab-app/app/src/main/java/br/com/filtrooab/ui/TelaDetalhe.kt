@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
@@ -67,7 +68,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
     val arq = vm.arquivo(arquivoId)
-    val p = arq?.processos?.getOrNull(idx)
+    val p = arq?.processos?.firstOrNull { it.idx == idx }?.takeIf { it.excluidoEm == null }
+    var confirmarLixeira by remember { mutableStateOf(false) }
     if (arq == null || p == null) { LaunchedEffect(Unit) { vm.voltar() }; return }
     val ctx = LocalContext.current
 
@@ -100,6 +102,9 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
                     IconButton(onClick = { ir(-1) }, enabled = pos > 0) { Icon(Icons.Default.ChevronLeft, "Anterior", tint = Color.White) }
                     IconButton(onClick = { ir(1) }, enabled = pos >= 0 && pos < sequencia.size - 1) {
                         Icon(Icons.Default.ChevronRight, "Próximo", tint = Color.White)
+                    }
+                    IconButton(onClick = { confirmarLixeira = true }) {
+                        Icon(Icons.Default.Delete, "Mandar para a lixeira", tint = Color.White)
                     }
                     IconButton(onClick = { vm.alterarProcesso(arquivoId, idx) { it.copy(favorito = !it.favorito) } }) {
                         Icon(if (p.favorito) Icons.Default.Star else Icons.Default.StarBorder, "Favorito", tint = if (p.favorito) Dourado else Color.White)
@@ -225,6 +230,17 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+    if (confirmarLixeira) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmarLixeira = false },
+            title = { Text("Mandar para a lixeira?") },
+            text = { Text("${p.clienteNome} fica na lixeira por 30 dias e pode ser restaurado.") },
+            confirmButton = {
+                Button(onClick = { confirmarLixeira = false; vm.paraLixeira(listOf(arquivoId to idx)); vm.voltar() }) { Text("Mandar") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmarLixeira = false }) { Text("Cancelar") } },
+        )
     }
 }
 

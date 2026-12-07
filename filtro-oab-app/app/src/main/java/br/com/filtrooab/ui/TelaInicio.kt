@@ -24,6 +24,16 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Unarchive
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import br.com.filtrooab.core.Processo
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Save
@@ -89,7 +99,13 @@ fun TelaInicio(vm: AppVM, importar: () -> Unit) {
                     }
                 },
                 actions = {
-                    if (vm.arquivos.isNotEmpty()) {
+                    IconButton(onClick = { vm.abrir(Tela.Lixeira) }) {
+                        val n = vm.totalNaLixeira()
+                        BadgedBox(badge = { if (n > 0) Badge(containerColor = Dourado) { Text("$n") } }) {
+                            Icon(Icons.Default.Delete, "Lixeira", tint = Color.White)
+                        }
+                    }
+                    if (vm.ativos().isNotEmpty()) {
                         TextButton(onClick = { vm.abrir(Tela.Lista(null)) }) {
                             Icon(Icons.Default.Groups, null, tint = Color.White)
                             Text("  Todos", color = Color.White)
@@ -112,7 +128,7 @@ fun TelaInicio(vm: AppVM, importar: () -> Unit) {
     ) { pad ->
         when {
             vm.carregando -> Box(Modifier.fillMaxSize().padding(pad), Alignment.Center) { CircularProgressIndicator() }
-            vm.arquivos.isEmpty() -> Vazio(Modifier.padding(pad), importar)
+            vm.arquivos.none { it.excluidoEm == null } -> Vazio(Modifier.padding(pad), importar)
             else -> ListaArquivos(vm, pad)
         }
     }
@@ -159,7 +175,10 @@ private fun ListaArquivos(vm: AppVM, pad: PaddingValues) {
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = pad.calculateTopPadding() + 10.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Resumo(vm) }
+        item {
+            val ativos = vm.ativos()
+            PainelResumo("${ativos.size}" to "TXTs", ativos.flatMap { it.clientes })
+        }
         item {
             OutlinedTextField(
                 value = vm.buscaArquivos, onValueChange = { vm.buscaArquivos = it },
@@ -179,31 +198,70 @@ private fun ListaArquivos(vm: AppVM, pad: PaddingValues) {
                 }
             }
         }
+        item {
+            val nArq = vm.arquivados().size
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = !vm.verArquivados, onClick = { vm.verArquivados = false },
+                    label = { Text("Ativos (${vm.ativos().size})") },
+                )
+                FilterChip(
+                    selected = vm.verArquivados, onClick = { vm.verArquivados = true },
+                    label = { Text("Arquivados ($nArq)") },
+                    leadingIcon = { Icon(Icons.Default.Archive, null, Modifier.size(16.dp)) },
+                )
+            }
+        }
+        if (lista.isEmpty()) item {
+            Text(
+                if (vm.verArquivados) "Nenhum TXT arquivado." else "Nenhum TXT ativo.",
+                Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         items(lista, key = { it.id }) { a -> CartaoArquivo(a, vm) }
         item { Box(Modifier.fillMaxWidth().padding(top = 8.dp), Alignment.Center) { AvisoPrivacidade() } }
     }
 }
 
+/**
+ * Painel de números. Na tela inicial soma todos os TXT; dentro de um TXT mostra só aquele TXT.
+ * [primeiro] = primeiro número (ex.: "2" to "TXTs" ou "5" to "com renda").
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Resumo(vm: AppVM) {
-    val todos = vm.arquivos.flatMap { it.processos }
-    val feitos = todos.count { it.status != Status.PENDENTE }
+fun PainelResumo(primeiro: Pair<String, String>, clientes: List<Processo>, titulo: String? = null) {
+    val feitos = clientes.count { it.status != Status.PENDENTE }
     Card(colors = CardDefaults.cardColors(containerColor = Marinho), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(16.dp)) {
+            if (titulo != null) {
+                Text(titulo, color = Dourado, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(8.dp))
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Numero("${vm.arquivos.size}", "TXTs")
-                Numero("${todos.size}", "clientes")
-                Numero("${todos.sumOf { it.telefones.size }}", "telefones")
-                Numero(Conv.reaisCurto(todos.sumOf { it.valor ?: 0.0 }), "em causas")
+                Numero(primeiro.first, primeiro.second)
+                Numero("${clientes.size}", "clientes")
+                Numero("${clientes.sumOf { it.telefones.size }}", "telefones")
+                Numero(Conv.reaisCurto(clientes.sumOf { it.valor ?: 0.0 }), "em causas")
             }
             Spacer(Modifier.height(12.dp))
             LinearProgressIndicator(
-                progress = { if (todos.isEmpty()) 0f else feitos.toFloat() / todos.size },
+                progress = { if (clientes.isEmpty()) 0f else feitos.toFloat() / clientes.size },
                 modifier = Modifier.fillMaxWidth().height(6.dp),
                 color = Dourado, trackColor = Color.White.copy(alpha = 0.2f),
             )
             Spacer(Modifier.height(6.dp))
-            Text("$feitos de ${todos.size} já trabalhados", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+            Text("$feitos de ${clientes.size} já trabalhados", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Status.entries.forEach { st ->
+                    val n = clientes.count { it.status == st }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(st.color()))
+                        Text(" ${st.rotulo} $n", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+                    }
+                }
+            }
         }
     }
 }
@@ -224,7 +282,7 @@ private fun CartaoArquivo(a: ArquivoTxt, vm: AppVM) {
     var renomear by remember { mutableStateOf(false) }
     var editarAdv by remember { mutableStateOf(false) }
     var excluir by remember { mutableStateOf(false) }
-    val total = a.processos.size
+    val total = a.clientes.size
     val pend = a.contagem(Status.PENDENTE)
 
     Card(
@@ -269,7 +327,12 @@ private fun CartaoArquivo(a: ArquivoTxt, vm: AppVM) {
                             onClick = { menu = false; renomear = true },
                         )
                         DropdownMenuItem(
-                            text = { Text("Excluir") }, leadingIcon = { Icon(Icons.Default.Delete, null) },
+                            text = { Text(if (a.arquivado) "Desarquivar" else "Arquivar") },
+                            leadingIcon = { Icon(if (a.arquivado) Icons.Default.Unarchive else Icons.Default.Archive, null) },
+                            onClick = { menu = false; vm.arquivar(a.id, !a.arquivado) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Mandar para a lixeira") }, leadingIcon = { Icon(Icons.Default.Delete, null) },
                             onClick = { menu = false; excluir = true },
                         )
                     }
@@ -327,10 +390,10 @@ private fun CartaoArquivo(a: ArquivoTxt, vm: AppVM) {
     if (excluir) {
         AlertDialog(
             onDismissRequest = { excluir = false },
-            title = { Text("Excluir ${a.codigo}?") },
-            text = { Text("Os ${a.processos.size} clientes deste TXT, com status e anotações, serão apagados do aparelho.") },
+            title = { Text("Mandar ${a.codigo} para a lixeira?") },
+            text = { Text("O TXT vai para a lixeira com os ${a.clientes.size} clientes, status e anotações. Fica lá por 30 dias e pode ser restaurado; depois disso é apagado de vez.") },
             confirmButton = {
-                Button(onClick = { vm.excluir(a.id); excluir = false }) { Text("Excluir") }
+                Button(onClick = { vm.excluir(a.id); excluir = false }) { Text("Mandar para a lixeira") }
             },
             dismissButton = { TextButton(onClick = { excluir = false }) { Text("Cancelar") } },
         )
@@ -348,7 +411,7 @@ private fun Info(icon: androidx.compose.ui.graphics.vector.ImageVector, t: Strin
 /** Barra segmentada com a proporção de cada status. */
 @Composable
 fun BarraStatus(a: ArquivoTxt) {
-    val total = a.processos.size.coerceAtLeast(1)
+    val total = a.clientes.size.coerceAtLeast(1)
     Row(
         Modifier.fillMaxWidth().height(8.dp)
             .then(Modifier.padding(0.dp)),

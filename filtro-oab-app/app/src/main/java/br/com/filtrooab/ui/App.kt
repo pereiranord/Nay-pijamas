@@ -67,6 +67,7 @@ fun App(vm: AppVM) {
                 Tela.Inicio -> TelaInicio(vm, importar)
                 is Tela.Lista -> TelaLista(vm, t.arquivoId)
                 is Tela.Detalhe -> TelaDetalhe(vm, t.arquivoId, t.idx)
+                Tela.Lixeira -> TelaLixeira(vm)
             }
         }
 
@@ -76,7 +77,7 @@ fun App(vm: AppVM) {
 
 @Composable
 internal fun DialogoImportacao(a: ArquivoTxt, vm: AppVM) {
-    val clientes = a.processos.size
+    val clientes = a.clientes.size
     val pessoas = a.processos.sumOf { it.ativo.size }
     var advogado by remember(a.id) { mutableStateOf(a.cabecalho.valor("NOME").orEmpty()) }
     AlertDialog(

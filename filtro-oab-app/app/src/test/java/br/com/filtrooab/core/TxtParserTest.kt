@@ -98,6 +98,31 @@ class TxtParserTest {
     }
 
     @Test
+    fun exclusao() {
+        val r = TxtParser.parse(recurso("exemplo_ficticio.txt"))
+        // rendas: #0 = sem renda, #1 = 3500, #2 = 1800 ; um com renda 0 conta como sem renda
+        val zero = r.processos[1].let { p ->
+            p.copy(idx = 9, ativo = listOf(p.ativo[0].copy(campos = p.ativo[0].campos.map { if (it.chave == "RENDA") Campo("RENDA", listOf("R$ 0,00")) else it })))
+        }
+        val itens = (r.processos + zero).map { Item(1, it) }
+        assertEquals(listOf(0, 9), Filtragem.paraExcluir(itens, Exclusao(semRenda = true)).map { it.p.idx })
+        assertEquals(listOf(2, 9), Filtragem.paraExcluir(itens, Exclusao(rendaAbaixo = 2000.0)).map { it.p.idx })
+        assertEquals(listOf(1), Filtragem.paraExcluir(itens, Exclusao(rendaAcima = 2000.0)).map { it.p.idx })
+        assertEquals(listOf(0, 2, 9), Filtragem.paraExcluir(itens, Exclusao(semRenda = true, rendaAbaixo = 2000.0)).map { it.p.idx })
+        assertTrue(Filtragem.paraExcluir(itens, Exclusao()).isEmpty())
+        assertEquals(listOf(0, 9), Filtragem.aplicar(itens, Filtro(comRenda = Tri.NAO)).map { it.p.idx }) // renda 0 = sem renda
+    }
+
+    @Test
+    fun lixeira() {
+        val dia = MS_DIA
+        assertEquals(30, diasRestantes(1000L, 1000L))
+        assertEquals(1, diasRestantes(0L, 29 * dia))
+        assertTrue(venceu(0L, 30 * dia))
+        assertTrue(!venceu(0L, 30 * dia - 1))
+    }
+
+    @Test
     fun conversoes() {
         assertEquals(1500.0, Conv.dinheiro("R$ 1.500")!!, 0.0)
         assertEquals(12.5, Conv.dinheiro("12.50")!!, 0.0)

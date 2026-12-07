@@ -59,5 +59,15 @@ class CapturasTest {
         regra.waitForIdle()
         regra.onRoot().captureRoboImage("capturas/5_ordenar.png")
     }
+    @Test fun lixeira() {
+        val vm = vm()
+        val agora = System.currentTimeMillis()
+        vm.arquivos[0] = vm.arquivos[0].let { a -> a.copy(processos = a.processos.map { if (it.idx == 2) it.copy(excluidoEm = agora - 27 * 86_400_000L) else it }) }
+        vm.arquivos[1] = vm.arquivos[1].copy(excluidoEm = agora - 3 * 86_400_000L)
+        vm.abrir(Tela.Lixeira)
+        regra.setContent { App(vm) }
+        regra.waitForIdle()
+        regra.onRoot().captureRoboImage("capturas/6_lixeira.png")
+    }
     @Test fun detalhe() = tela("3_detalhe", Tela.Detalhe(1, 0))
 }
