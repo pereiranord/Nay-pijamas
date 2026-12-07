@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.serialization.builtins.serializer
 
 class TxtParserTest {
     private fun recurso(nome: String) =
@@ -141,6 +142,21 @@ class TxtParserTest {
         assertEquals(1, Filtragem.aplicar(itens, Filtro(texto = "22222222222")).size)
         assertEquals(0, Filtragem.aplicar(itens, Filtro(comAdvogado = Tri.NAO)).size)
         assertEquals(1, Filtragem.paraExcluir(itens, Exclusao(comAdvogado = true)).size)
+    }
+
+    @Test
+    fun filtroSalvoEVoltaIgual() {
+        val json = kotlinx.serialization.json.Json { encodeDefaults = true; ignoreUnknownKeys = true }
+        val f = Filtro(
+            texto = "maria", status = setOf(Status.CONTATADO), valorMin = 1000.0, idadeMax = 60,
+            inicioDe = 19000, tribunais = setOf("TJSP"), comRenda = Tri.SIM, advogados = setOf("111.111.111-11"),
+            regras = listOf(Regra("ATIVO › NOME", Operador.CONTEM, "silva")),
+            ordens = listOf(Ordem.VALOR_DESC, Ordem.IDADE_ASC), modoOrdem = ModoOrdem.PRIORIDADE,
+        )
+        val ser = kotlinx.serialization.builtins.MapSerializer(Int.serializer(), Filtro.serializer())
+        val volta = json.decodeFromString(ser, json.encodeToString(ser, mapOf(1 to f, -1 to Filtro())))
+        assertEquals(f, volta[1])
+        assertEquals(Filtro(), volta[-1])
     }
 
     @Test

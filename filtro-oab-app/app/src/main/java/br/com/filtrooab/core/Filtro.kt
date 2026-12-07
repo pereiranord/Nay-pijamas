@@ -42,8 +42,10 @@ enum class Operador(val rotulo: String) {
 }
 
 /** Regra livre sobre qualquer categoria do TXT. campo = "PROCESSO › CLASSE", "ATIVO › RENDA"... */
+@kotlinx.serialization.Serializable
 data class Regra(val campo: String, val operador: Operador, val texto: String = "")
 
+@kotlinx.serialization.Serializable
 data class Filtro(
     val texto: String = "",
     val status: Set<Status> = emptySet(),

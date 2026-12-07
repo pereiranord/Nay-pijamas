@@ -88,6 +88,7 @@ fun App(vm: AppVM) {
                 is Tela.Lista -> TelaLista(vm, t.arquivoId)
                 is Tela.Detalhe -> TelaDetalhe(vm, t.arquivoId, t.idx)
                 Tela.Lixeira -> TelaLixeira(vm)
+                Tela.Arquivados -> TelaArquivados(vm)
             }
         }
 

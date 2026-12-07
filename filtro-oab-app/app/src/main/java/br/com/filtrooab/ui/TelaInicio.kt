@@ -105,6 +105,12 @@ fun TelaInicio(vm: AppVM, importar: () -> Unit) {
                     }
                 },
                 actions = {
+                    IconButton(onClick = { vm.abrir(Tela.Arquivados) }) {
+                        val n = vm.arquivados().size
+                        BadgedBox(badge = { if (n > 0) Badge(containerColor = Dourado) { Text("$n") } }) {
+                            Icon(Icons.Default.Archive, "Arquivados", tint = Color.White)
+                        }
+                    }
                     IconButton(onClick = { vm.abrir(Tela.Lixeira) }) {
                         val n = vm.totalNaLixeira()
                         BadgedBox(badge = { if (n > 0) Badge(containerColor = Dourado) { Text("$n") } }) {
@@ -212,23 +218,9 @@ private fun ListaArquivos(vm: AppVM, pad: PaddingValues, estado: androidx.compos
                 }
             }
         }
-        item {
-            val nArq = vm.arquivados().size
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = !vm.verArquivados, onClick = { vm.verArquivados = false },
-                    label = { Text("Ativos (${vm.ativos().size})") },
-                )
-                FilterChip(
-                    selected = vm.verArquivados, onClick = { vm.verArquivados = true },
-                    label = { Text("Arquivados ($nArq)") },
-                    leadingIcon = { Icon(Icons.Default.Archive, null, Modifier.size(16.dp)) },
-                )
-            }
-        }
         if (lista.isEmpty()) item {
             Text(
-                if (vm.verArquivados) "Nenhum TXT arquivado." else "Nenhum TXT ativo.",
+                if (vm.arquivados().isNotEmpty()) "Nenhum TXT ativo. Veja os arquivados no ícone de caixa lá em cima." else "Nenhum TXT ativo.",
                 Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -306,7 +298,7 @@ private fun Numero(v: String, r: String) {
 private val FMT_DATA = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR"))
 
 @Composable
-private fun CartaoArquivo(a: ArquivoTxt, vm: AppVM) {
+internal fun CartaoArquivo(a: ArquivoTxt, vm: AppVM) {
     var menu by remember { mutableStateOf(false) }
     var renomear by remember { mutableStateOf(false) }
     var editarAdv by remember { mutableStateOf(false) }

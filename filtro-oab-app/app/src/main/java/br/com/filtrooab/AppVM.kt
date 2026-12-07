@@ -34,6 +34,7 @@ sealed interface Tela {
     data class Lista(val arquivoId: Int?) : Tela
     data class Detalhe(val arquivoId: Int, val idx: Int) : Tela
     data object Lixeira : Tela
+    data object Arquivados : Tela
 }
 
 enum class OrdemArquivos(val rotulo: String) {
@@ -52,7 +53,6 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     val filtros = mutableStateMapOf<Int, Filtro>()          // -1 = todos
     var ordemArquivos by mutableStateOf(OrdemArquivos.RECENTES)
     var buscaArquivos by mutableStateOf("")
-    var verArquivados by mutableStateOf(false)
 
     /** TXTs lidos esperando a escolha "salvar no aparelho" ou "só visualizar". */
     val pendentes = mutableStateListOf<ArquivoTxt>()
@@ -60,6 +60,8 @@ class AppVM(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
+            val salvos = withContext(Dispatchers.IO) { repo.carregarFiltros() }
+            filtros.putAll(salvos)
             val l = withContext(Dispatchers.IO) { repo.carregarTodos() }
             arquivos.addAll(l)
             carregando = false
@@ -86,7 +88,22 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     fun totalNaLixeira() = txtsNaLixeira().size + clientesNaLixeira().size
 
     fun filtro(arquivoId: Int?) = filtros[arquivoId ?: -1] ?: Filtro()
-    fun setFiltro(arquivoId: Int?, f: Filtro) { filtros[arquivoId ?: -1] = f }
+    private var salvarFiltrosJob: kotlinx.coroutines.Job? = null
+
+    /** Muda o filtro e guarda no aparelho (continua lá depois de fechar o app). */
+    fun setFiltro(arquivoId: Int?, f: Filtro) {
+        filtros[arquivoId ?: -1] = f
+        persistirFiltros()
+    }
+
+    private fun persistirFiltros() {
+        salvarFiltrosJob?.cancel()
+        salvarFiltrosJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(400)
+            val copia = filtros.toMap()
+            withContext(escrita) { repo.salvarFiltros(copia) }
+        }
+    }
 
     /** Em quais outros TXT o mesmo número de processo aparece. */
     fun repetidoEm(numero: String, exceto: Int): List<ArquivoTxt> =
@@ -244,6 +261,7 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     fun apagarTxtDeVez(id: Int) {
         arquivos.removeAll { it.id == id }
         filtros.remove(id)
+        persistirFiltros()
         pilha.removeAll { (it is Tela.Lista && it.arquivoId == id) || (it is Tela.Detalhe && it.arquivoId == id) }
         if (pilha.isEmpty()) pilha.add(Tela.Inicio)
         viewModelScope.launch(escrita) { repo.excluir(id) }
@@ -251,7 +269,7 @@ class AppVM(app: Application) : AndroidViewModel(app) {
 
     fun arquivosOrdenados(): List<ArquivoTxt> {
         val q = br.com.filtrooab.core.Conv.busca(buscaArquivos.trim())
-        val fonte = if (verArquivados) arquivados() else ativos()
+        val fonte = ativos()
         val base = if (q.isEmpty()) fonte else fonte.filter {
             br.com.filtrooab.core.Conv.busca("${it.codigo} ${it.titulo} ${it.oab} ${it.advogado} ${it.nomeArquivo}").contains(q)
         }
