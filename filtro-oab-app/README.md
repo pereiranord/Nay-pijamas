@@ -3,7 +3,7 @@
 APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados nunca saem do aparelho
 (o backup na nuvem também está desligado).
 
-📦 APK pronto: [`apk/FiltroOAB-v1.7.apk`](apk/FiltroOAB-v1.7.apk) (Android 8 ou mais novo)
+📦 APK pronto: [`apk/FiltroOAB-v1.7.1.apk`](apk/FiltroOAB-v1.7.1.apk) (Android 8 ou mais novo)
 
 ## Como funciona
 - Ao importar, o app pergunta o **nome do advogado** daquele TXT (dá pra mudar depois pelo menu ⋮).
