@@ -123,6 +123,27 @@ class TxtParserTest {
     }
 
     @Test
+    fun advogados() {
+        val l = Advogados.ler(listOf("fulano dr tal (CPF: 123.456.789-00); Advogado: beutrana teste (CPF: ***********)"))
+        assertEquals(listOf("fulano dr tal", "beutrana teste"), l.map { it.nome })
+        assertEquals(listOf("123.456.789-00", "***********"), l.map { it.doc })
+        val o = Advogados.ler(listOf("DRA. EXEMPLO FICTICIA (OAB 000000/SP)"))
+        assertEquals("DRA. EXEMPLO FICTICIA", o[0].nome)
+        assertEquals("000000/SP", o[0].oab)
+        assertNull(o[0].doc)
+        assertTrue(Advogados.ler(listOf()).isEmpty())
+        // via TXT, com o segundo advogado na linha de baixo
+        val txt = "PROCESSO: 1\nPOLO ATIVO:\n· NOME: CLIENTE\n· ADVOGADO: ANA ADV (CPF: 111.111.111-11)\nAdvogado: BIA ADV (CPF: 222.222.222-22)\n---\n"
+        val p = TxtParser.parse(txt).processos[0]
+        assertEquals(listOf("ANA ADV", "BIA ADV"), p.advogadosCliente.map { it.nome })
+        val itens = listOf(Item(1, p))
+        assertEquals(1, Filtragem.aplicar(itens, Filtro(advogados = setOf("222.222.222-22"))).size)
+        assertEquals(1, Filtragem.aplicar(itens, Filtro(texto = "22222222222")).size)
+        assertEquals(0, Filtragem.aplicar(itens, Filtro(comAdvogado = Tri.NAO)).size)
+        assertEquals(1, Filtragem.paraExcluir(itens, Exclusao(comAdvogado = true)).size)
+    }
+
+    @Test
     fun conversoes() {
         assertEquals(1500.0, Conv.dinheiro("R$ 1.500")!!, 0.0)
         assertEquals(12.5, Conv.dinheiro("12.50")!!, 0.0)

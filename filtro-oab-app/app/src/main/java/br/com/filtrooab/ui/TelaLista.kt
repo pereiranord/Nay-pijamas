@@ -1,6 +1,18 @@
 package br.com.filtrooab.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -101,7 +113,11 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
 
     Scaffold(
         topBar = {
-            if (selecao.isNotEmpty()) {
+            androidx.compose.animation.AnimatedContent(
+                targetState = selecao.isNotEmpty(),
+                transitionSpec = { (fadeIn(tween(200)) + androidx.compose.animation.slideInVertically { -it / 3 }) togetherWith fadeOut(tween(120)) },
+                label = "barra",
+            ) { emSel -> if (emSel) {
                 BarraSelecao(vm, selecao, lista)
             } else TopAppBar(
                 navigationIcon = { IconButton(onClick = { vm.voltar() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
@@ -133,7 +149,7 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Marinho, titleContentColor = Color.White, navigationIconContentColor = Color.White,
                 ),
-            )
+            ) }
         },
     ) { pad ->
         LazyColumn(
@@ -228,6 +244,9 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
                     },
                     onLongClick = { if (chave in selecao) selecao.remove(chave) else selecao.add(chave) },
                     onFavorito = { vm.alterarProcesso(item.arquivoId, item.p.idx) { it.copy(favorito = !it.favorito) } },
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = tween(250), placementSpec = spring(stiffness = Spring.StiffnessMediumLow), fadeOutSpec = tween(150),
+                    ),
                 )
             }
         }
@@ -290,7 +309,7 @@ private fun BarraSelecao(vm: AppVM, selecao: SnapshotStateList<Pair<Int, Int>>, 
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun CartaoCliente(
     item: Item,
@@ -301,95 +320,120 @@ private fun CartaoCliente(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onFavorito: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val p = item.p
     val ctx = LocalContext.current
-    val borda = if (selecionado) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)) else Modifier
+    val (fonte, esc) = rememberPressao()
+    val corStatus by animateColorAsState(p.status.color(), tween(400), label = "status")
+    val fundo by animateColorAsState(
+        if (selecionado) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
+        tween(250), label = "fundo",
+    )
+    val bordaCor by animateColorAsState(if (selecionado) MaterialTheme.colorScheme.primary else Color.Transparent, label = "borda")
     Card(
-        modifier = borda.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selecionado) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
-        ),
-        elevation = CardDefaults.cardElevation(1.dp),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth().escala(esc).border(2.dp, bordaCor, RoundedCornerShape(18.dp)),
+        colors = CardDefaults.cardColors(containerColor = fundo),
+        elevation = CardDefaults.cardElevation(if (selecionado) 4.dp else 1.dp),
+        shape = RoundedCornerShape(18.dp),
     ) {
-        val corStatus = p.status.color()
         Row(
             Modifier
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .drawBehind { drawRect(corStatus, size = Size(5.dp.toPx(), size.height)) },
+                .combinedClickable(interactionSource = fonte, indication = androidx.compose.material3.ripple(), onClick = onClick, onLongClick = onLongClick)
+                .drawBehind { drawRect(corStatus, size = Size(6.dp.toPx(), size.height)) },
         ) {
-            Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 12.dp).weight(1f)) {
+            Column(Modifier.padding(start = 18.dp, end = 6.dp, top = 10.dp, bottom = 14.dp).weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("#${p.idx + 1}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary, fontSize = 13.sp)
+                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(8.dp)) {
+                        Text(
+                            "#${p.idx + 1}", Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 12.sp,
+                        )
+                    }
                     if (mostrarTxt && codigoTxt != null) {
                         Text("  $codigoTxt", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = FontFamily.Monospace)
                     }
                     Spacer(Modifier.width(8.dp))
-                    PilulaStatus(p.status)
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = p.status,
+                        transitionSpec = { (fadeIn(tween(220)) + scaleIn(initialScale = 0.8f)) togetherWith fadeOut(tween(120)) },
+                        label = "pilula",
+                    ) { st -> PilulaStatus(st) }
                     Spacer(Modifier.weight(1f))
-                    if (!emSelecao) IconButton(onClick = onFavorito, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            if (p.favorito) Icons.Default.Star else Icons.Default.StarBorder, "Favorito",
-                            tint = if (p.favorito) Dourado else MaterialTheme.colorScheme.outline,
-                        )
-                    }
+                    if (!emSelecao) Estrela(p.favorito, onFavorito)
                 }
-                Text(p.clienteNome, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(4.dp))
+                Text(p.clienteNome, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val extras = listOfNotNull(
                     p.idade?.let { "$it anos" },
-                    p.renda?.let { "renda ${Conv.reais(it)}" },
+                    p.renda?.let { "renda ${Conv.reais(it)}" } ?: "sem renda",
                 )
-                if (extras.isNotEmpty()) Text(extras.joinToString("  ·  "), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(extras.joinToString("  ·  "), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                // ---- cliente (verde) ----
                 val docs = p.ativo.mapNotNull { it.doc }.distinct()
-                if (docs.isNotEmpty()) {
-                    Spacer(Modifier.height(4.dp))
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        docs.forEach { d ->
-                            Surface(
-                                onClick = { copiar(ctx, if (Conv.soDigitos(d).length == 14) "CNPJ" else "CPF", d) },
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = RoundedCornerShape(50),
-                            ) {
-                                Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        (if (Conv.soDigitos(d).length == 14) "CNPJ " else "CPF ") + d,
-                                        fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Icon(Icons.Default.ContentCopy, "Copiar", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                                }
-                            }
+                if (docs.isNotEmpty() || p.telefones.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    docs.forEach { ChipDocCliente(it) }
+                    if (p.telefones.isNotEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            p.telefones.forEach { BotaoWhats(it, ctx, compacto = true) }
                         }
                     }
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    p.numero, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                )
-                Text(
-                    listOf(p.tribunal, p.classe, p.assunto).filter { it.isNotBlank() }.joinToString(" · "),
-                    fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // ---- advogados (roxo) ----
+                if (p.advogadosCliente.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        p.advogadosCliente.forEach { ChipAdvogado(it) }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f)) {
-                        Text(Conv.reais(p.valor), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp)
+                        Text(
+                            p.numero, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                        )
+                        Text(
+                            listOf(p.tribunal, p.classe, p.assunto).filter { it.isNotBlank() }.joinToString(" · "),
+                            fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
                         Text(
                             "Início ${Conv.dataTexto(p.dataInicio)}  ·  Mov. ${Conv.dataTexto(p.dataUltMov)}",
                             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                }
-                if (p.telefones.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        p.telefones.forEach { BotaoWhats(it, ctx, compacto = true) }
+                    Spacer(Modifier.width(8.dp))
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("valor", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(Conv.reaisCurto(p.valor), fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 17.sp)
                     }
                 }
             }
         }
+    }
+}
+
+/** Estrela de favorito com "pulo" ao marcar. */
+@Composable
+private fun Estrela(marcado: Boolean, onClick: () -> Unit) {
+    val escala = remember { androidx.compose.animation.core.Animatable(1f) }
+    var primeiro by remember { mutableStateOf(true) }
+    LaunchedEffect(marcado) {
+        if (primeiro) { primeiro = false; return@LaunchedEffect }
+        escala.animateTo(1.35f, tween(110))
+        escala.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 500f))
+    }
+    val cor by animateColorAsState(if (marcado) Dourado else MaterialTheme.colorScheme.outline, label = "estrela")
+    IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
+        Icon(
+            if (marcado) Icons.Default.Star else Icons.Default.StarBorder, "Favorito",
+            tint = cor, modifier = Modifier.escala(escala.value),
+        )
     }
 }

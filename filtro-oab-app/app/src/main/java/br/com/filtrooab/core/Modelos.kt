@@ -29,6 +29,37 @@ enum class Status(val rotulo: String, val cor: Long) {
     DESCARTADO("Descartado", 0xFFB3261E),
 }
 
+/** Um advogado tirado do texto "ADVOGADO: Fulano (CPF: 000...); Advogado: Beltrana (CPF: ...)". */
+data class Advogado(val nome: String, val doc: String?, val oab: String?) {
+    /** Chave para filtrar: o documento (só dígitos/máscara) ou, sem documento, o nome. */
+    val chave: String get() = doc?.takeIf { it.isNotBlank() } ?: Conv.busca(nome)
+    val rotulo: String get() = nome.ifBlank { "Advogado" }
+}
+
+object Advogados {
+    private val SEPARA_ROTULO = Regex("""(?i)\badvogad[oa]s?\s*:""")
+    private val DOC = Regex("""(?i)\b(CPF|CNPJ|DOC(?:UMENTO)?)\s*[:nº°.]*\s*([0-9*xX][0-9*xX.\-/ ]{4,}[0-9*xX])""")
+    private val OAB = Regex("""(?i)\bOAB\s*[:nº°.]*\s*([0-9A-Za-z./\- ]{2,}?)\s*(?=[)\],;]|$)""")
+    private val PARENTESES = Regex("""[(\[][^)\]]*[)\]]""")
+
+    fun ler(linhas: List<String>): List<Advogado> {
+        val texto = linhas.joinToString(" ; ")
+        val pedacos = SEPARA_ROTULO.split(texto).flatMap { it.split(';') }.map { it.trim() }.filter { it.isNotEmpty() }
+        val out = mutableListOf<Advogado>()
+        for (p in pedacos) {
+            val doc = DOC.find(p)?.groupValues?.get(2)?.trim()
+            val oab = OAB.find(p)?.groupValues?.get(1)?.trim()
+            var nome = PARENTESES.replace(p, " ")
+            DOC.find(nome)?.let { nome = nome.replace(it.value, " ") }
+            OAB.find(nome)?.let { nome = nome.replace(it.value, " ") }
+            nome = nome.replace(Regex("\\s+"), " ").trim().trim('-', ',', '–', ' ')
+            if (nome.isEmpty() && doc == null && oab == null) continue
+            out += Advogado(nome, doc, oab)
+        }
+        return out.distinctBy { it.chave }
+    }
+}
+
 @Serializable
 data class Parte(val campos: List<Campo>, val telefones: List<String> = emptyList()) {
     @Transient val nome: String? = campos.valor("NOME")
@@ -36,6 +67,8 @@ data class Parte(val campos: List<Campo>, val telefones: List<String> = emptyLis
     @Transient val renda: Double? = campos.valor("RENDA")?.let(Conv::dinheiro)
     @Transient val idade: Int? = campos.valor("IDADE")?.let(Conv::idade)
     @Transient val advogados: List<String> = campos.valores("ADVOGADO", "ADVOGADOS")
+    /** Advogados separados, cada um com nome, CPF e OAB. */
+    @Transient val advogadosDet: List<Advogado> = Advogados.ler(advogados)
 }
 
 @Serializable
@@ -66,6 +99,8 @@ data class Processo(
     /** Renda vazia ou zero conta como "sem renda". */
     @Transient val temRenda: Boolean = (renda ?: 0.0) > 0.0
     @Transient val idade: Int? = ativo.firstNotNullOfOrNull { it.idade }
+    /** Advogados do cliente (polo ativo). */
+    @Transient val advogadosCliente: List<Advogado> = ativo.flatMap { it.advogadosDet }.distinctBy { it.chave }
     @Transient val textoBusca: String = Conv.busca(
         buildString {
             (campos + ativo.flatMap { it.campos } + passivo.flatMap { it.campos }).forEach {
@@ -74,6 +109,7 @@ data class Processo(
             append(Conv.soDigitos(numero)); append(' ')
             telefones.forEach { append(it); append(' '); append(it.drop(2)); append(' ') }
             (ativo + passivo).mapNotNull { it.doc }.forEach { append(Conv.soDigitos(it)); append(' ') }
+            advogadosCliente.forEach { a -> a.doc?.let { append(Conv.soDigitos(it)); append(' ') } }
             append(nota)
         }
     )

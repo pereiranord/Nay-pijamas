@@ -3,7 +3,7 @@
 APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados nunca saem do aparelho
 (o backup na nuvem também está desligado).
 
-📦 APK pronto: [`apk/FiltroOAB-v1.2.apk`](apk/FiltroOAB-v1.2.apk) (Android 8 ou mais novo)
+📦 APK pronto: [`apk/FiltroOAB-v1.3.apk`](apk/FiltroOAB-v1.3.apk) (Android 8 ou mais novo)
 
 ## Como funciona
 - Ao importar, o app pergunta o **nome do advogado** daquele TXT (dá pra mudar depois pelo menu ⋮).
@@ -24,6 +24,12 @@ APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados 
   - **regras livres sobre qualquer categoria do TXT** (contém, não contém, é igual, preenchido, vazio)
 - **Status do cliente**: Não foi · Já foi · Retornar · Fechado · Descartado. Também dá pra favoritar, escrever anotações e
   marcar vários de uma vez (segurar o dedo num cartão).
+- **Quem é quem pelas cores**: tudo do cliente é **verde** (CPF, telefones/WhatsApp) e os advogados são **roxo clarinho**.
+  O texto `ADVOGADO: Fulano (CPF: ...); Advogado: Beltrana (CPF: ...)` vira um advogado separado para cada nome, com o CPF
+  para copiar (no cartão e na tela do cliente). No filtro avançado dá para filtrar por advogado e por "tem advogado", e no filtro
+  de exclusão dá para tirar quem já tem advogado.
+- **Animações**: troca de tela deslizando, cartões que reagem ao toque, lista que se reorganiza animada ao filtrar/ordenar,
+  números do painel contando, ✓ ao copiar, estrela que pula ao favoritar, entrada em cascata na tela do cliente.
 - **Painel de números** na tela inicial (soma dos TXT ativos) e dentro de cada TXT (só daquele TXT): clientes, com renda,
   telefones, valor em causas, progresso e contagem por status.
 - **Filtro de exclusão** (ícone da lixeira com linhas): manda de uma vez para a lixeira quem não tem renda (vazia ou 0), quem tem renda

@@ -65,6 +65,9 @@ data class Filtro(
     val comTelefone: Tri = Tri.TANTO_FAZ,
     val comRenda: Tri = Tri.TANTO_FAZ,
     val comIdade: Tri = Tri.TANTO_FAZ,
+    val comAdvogado: Tri = Tri.TANTO_FAZ,
+    /** Chaves (CPF ou nome) dos advogados escolhidos. */
+    val advogados: Set<String> = emptySet(),
     val regras: List<Regra> = emptyList(),
     val ordens: List<Ordem> = emptyList(),
     val modoOrdem: ModoOrdem = ModoOrdem.EQUILIBRIO,
@@ -79,6 +82,7 @@ data class Filtro(
             ultMovDe != null || ultMovAte != null,
             tribunais.isNotEmpty(), classes.isNotEmpty(), assuntos.isNotEmpty(), orgaos.isNotEmpty(),
             comTelefone != Tri.TANTO_FAZ, comRenda != Tri.TANTO_FAZ, comIdade != Tri.TANTO_FAZ,
+            comAdvogado != Tri.TANTO_FAZ, advogados.isNotEmpty(),
         ).count { it } + regras.size
 
     val vazio get() = this.copy(ordens = emptyList(), modoOrdem = ModoOrdem.EQUILIBRIO) == Filtro()
@@ -104,6 +108,7 @@ data class Exclusao(
     val idadeAbaixo: Int? = null,
     val idadeAcima: Int? = null,
     val semTelefone: Boolean = false,
+    val comAdvogado: Boolean = false,
     val valorAbaixo: Double? = null,
     val status: Set<Status> = emptySet(),
 ) {
@@ -117,6 +122,7 @@ data class Exclusao(
             (idadeAbaixo != null && p.idade != null && p.idade < idadeAbaixo) ||
             (idadeAcima != null && p.idade != null && p.idade > idadeAcima) ||
             (semTelefone && p.telefones.isEmpty()) ||
+            (comAdvogado && p.advogadosCliente.isNotEmpty()) ||
             (valorAbaixo != null && (p.valor ?: 0.0) < valorAbaixo) ||
             (p.status in status)
 }
@@ -190,6 +196,8 @@ object Filtragem {
                 tri(f.comTelefone, p.telefones.isNotEmpty()) &&
                 tri(f.comRenda, p.temRenda) &&
                 tri(f.comIdade, p.idade != null) &&
+                tri(f.comAdvogado, p.advogadosCliente.isNotEmpty()) &&
+                (f.advogados.isEmpty() || p.advogadosCliente.any { it.chave in f.advogados }) &&
                 f.regras.all { regraOk(p, it) }
         }
     }

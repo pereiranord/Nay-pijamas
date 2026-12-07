@@ -85,6 +85,10 @@ fun PainelFiltros(
     val classes = remember(todos) { contar(todos) { it.p.classe } }
     val assuntos = remember(todos) { contar(todos) { it.p.assunto } }
     val orgaos = remember(todos) { contar(todos) { it.p.orgao } }
+    val advogados = remember(todos) {
+        todos.flatMap { it.p.advogadosCliente }.groupBy { it.chave }
+            .map { (k, l) -> Triple(k, l.first(), l.size) }.sortedByDescending { it.third }
+    }
     val categorias = remember(todos) { Filtragem.categorias(todos) }
 
     ModalBottomSheet(onDismissRequest = onFechar, sheetState = estado) {
@@ -138,6 +142,31 @@ fun PainelFiltros(
             LinhaTri("Tem telefone", f.comTelefone) { onMudar(f.copy(comTelefone = it)) }
             LinhaTri("Tem renda", f.comRenda) { onMudar(f.copy(comRenda = it)) }
             LinhaTri("Tem idade", f.comIdade) { onMudar(f.copy(comIdade = it)) }
+            LinhaTri("Tem advogado", f.comAdvogado) { onMudar(f.copy(comAdvogado = it)) }
+
+            if (advogados.isNotEmpty()) {
+                Secao("Advogado do cliente")
+                Text("Toque para ver só os clientes desse advogado.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    advogados.forEach { (chave, adv, n) ->
+                        FilterChip(
+                            selected = chave in f.advogados,
+                            onClick = { onMudar(f.copy(advogados = if (chave in f.advogados) f.advogados - chave else f.advogados + chave)) },
+                            label = {
+                                Column(Modifier.padding(vertical = 4.dp)) {
+                                    Text("${adv.rotulo} ($n)", maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                                    adv.doc?.let { Text("CPF $it", fontSize = 11.sp) }
+                                }
+                            },
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                containerColor = AdvFundo, labelColor = AdvTexto,
+                                selectedContainerColor = AdvTexto, selectedLabelColor = androidx.compose.ui.graphics.Color.White,
+                            ),
+                        )
+                    }
+                }
+            }
 
             if (tribunais.isNotEmpty()) {
                 Secao("Tribunal")

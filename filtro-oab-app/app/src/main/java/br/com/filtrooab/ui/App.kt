@@ -7,6 +7,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,7 +66,23 @@ fun App(vm: AppVM) {
             vm.aviso?.let { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show(); vm.aviso = null }
         }
 
-        AnimatedContent(targetState = vm.telaAtual, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tela") { t ->
+        AnimatedContent(
+            targetState = vm.telaAtual to vm.pilha.size,
+            transitionSpec = {
+                val ida = targetState.second > initialState.second
+                val volta = targetState.second < initialState.second
+                val curva = androidx.compose.animation.core.FastOutSlowInEasing
+                when {
+                    ida -> (slideInHorizontally(tween(320, easing = curva)) { it / 4 } + fadeIn(tween(260))) togetherWith
+                        (slideOutHorizontally(tween(320, easing = curva)) { -it / 8 } + fadeOut(tween(200)))
+                    volta -> (slideInHorizontally(tween(320, easing = curva)) { -it / 8 } + fadeIn(tween(260))) togetherWith
+                        (slideOutHorizontally(tween(320, easing = curva)) { it / 4 } + fadeOut(tween(200)))
+                    else -> (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.98f)) togetherWith fadeOut(tween(150))
+                }
+            },
+            contentKey = { it.first },
+            label = "tela",
+        ) { (t, _) ->
             when (t) {
                 Tela.Inicio -> TelaInicio(vm, importar)
                 is Tela.Lista -> TelaLista(vm, t.arquivoId)

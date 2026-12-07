@@ -23,6 +23,10 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -120,8 +124,9 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
             Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).imePadding().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            var n = 0
             // ---- status ----
-            Bloco("Situação do cliente") {
+            Bloco("Situação do cliente", n++) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Status.entries.forEach { s ->
                         FilterChip(
@@ -145,11 +150,11 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
 
             // ---- polo ativo (o cliente) ----
             p.ativo.forEachIndexed { i, parte ->
-                CartaoParte(if (p.ativo.size > 1) "Polo ativo ${i + 1}/${p.ativo.size}" else "Polo ativo", parte, destaque = true)
+                CartaoParte(if (p.ativo.size > 1) "Polo ativo ${i + 1}/${p.ativo.size}" else "Polo ativo", parte, destaque = true, ordem = n++)
             }
 
             // ---- processo ----
-            Bloco("Processo") {
+            Bloco("Processo", n++) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(p.numero, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     IconButton(onClick = { copiar(ctx, "Número do processo", p.numero) }) { Icon(Icons.Default.ContentCopy, "Copiar") }
@@ -180,7 +185,7 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
             val umDesc = p.campos.firstOrNull { it.chave == "DESCRICAO" }?.texto.orEmpty()
             val umTxt = p.campos.firstOrNull { it.chave == "ULTIMA MOVIMENTACAO" }?.texto.orEmpty()
             if (umData.isNotBlank() || umDesc.isNotBlank() || umTxt.isNotBlank()) {
-                Bloco("Última movimentação") {
+                Bloco("Última movimentação", n++) {
                     if (umData.isNotBlank()) Text(umData, fontWeight = FontWeight.Bold)
                     if (umTxt.isNotBlank()) Text(umTxt)
                     if (umDesc.isNotBlank()) Text(umDesc)
@@ -189,20 +194,20 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
 
             // ---- polo passivo ----
             p.passivo.forEachIndexed { i, parte ->
-                CartaoParte(if (p.passivo.size > 1) "Polo passivo ${i + 1}/${p.passivo.size}" else "Polo passivo", parte, destaque = false)
+                CartaoParte(if (p.passivo.size > 1) "Polo passivo ${i + 1}/${p.passivo.size}" else "Polo passivo", parte, destaque = false, ordem = n++)
             }
 
             // ---- outros campos desconhecidos ----
             val conhecidos = TxtParser.CHAVES_PROCESSO
             val outros = p.campos.filter { it.chave !in conhecidos && it.valores.isNotEmpty() }
             if (outros.isNotEmpty()) {
-                Bloco("Outras informações") { outros.forEach { Linha(rotulo(it.chave), it.texto) } }
+                Bloco("Outras informações", n++) { outros.forEach { Linha(rotulo(it.chave), it.texto) } }
             }
 
             // ---- repetido em outros TXT ----
             val rep = vm.repetidoEm(p.numero, arquivoId)
             if (rep.isNotEmpty()) {
-                Bloco("Também aparece em") {
+                Bloco("Também aparece em", n++) {
                     rep.forEach { a ->
                         Text(
                             "${a.codigo} — ${a.titulo}",
@@ -214,7 +219,7 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
             }
 
             // ---- anotações ----
-            Bloco("Anotações (só neste aparelho)") {
+            Bloco("Anotações (só neste aparelho)", n++) {
                 var nota by remember(arquivoId, idx) { mutableStateOf(p.nota) }
                 LaunchedEffect(nota) {
                     if (nota != p.nota) {
@@ -245,7 +250,7 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
 }
 
 @Composable
-private fun Bloco(titulo: String, conteudo: @Composable () -> Unit) {
+private fun Bloco(titulo: String, ordem: Int = 0, conteudo: @Composable () -> Unit) = Entrada(ordem) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         elevation = CardDefaults.cardElevation(1.dp), shape = RoundedCornerShape(16.dp),
@@ -268,49 +273,81 @@ private fun Linha(r: String, v: String) {
 }
 
 @Composable
-private fun CartaoParte(titulo: String, parte: Parte, destaque: Boolean) {
+private fun CartaoParte(titulo: String, parte: Parte, destaque: Boolean, ordem: Int = 0) = Entrada(ordem) {
     val ctx = LocalContext.current
+    val corTitulo = if (destaque) ClienteTexto else MaterialTheme.colorScheme.secondary
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = if (destaque) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-            else MaterialTheme.colorScheme.surfaceContainerLowest,
+            containerColor = if (destaque) Color(0xFFF3FAF5) else MaterialTheme.colorScheme.surfaceContainerLowest,
         ),
-        elevation = CardDefaults.cardElevation(1.dp), shape = RoundedCornerShape(16.dp),
+        border = if (destaque) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFCBE8D3)) else null,
+        elevation = CardDefaults.cardElevation(if (destaque) 2.dp else 1.dp), shape = RoundedCornerShape(20.dp),
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(titulo.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary, letterSpacing = 1.sp)
-            Text(parte.nome ?: "Sem nome", fontWeight = FontWeight.Bold, fontSize = if (destaque) 20.sp else 16.sp)
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (destaque) Icons.Default.Person else Icons.Default.Business, null, Modifier.size(14.dp), tint = corTitulo)
+                Text(
+                    "  " + (if (destaque) "CLIENTE · " else "") + titulo.uppercase(),
+                    fontSize = 11.sp, fontWeight = FontWeight.Bold, color = corTitulo, letterSpacing = 1.sp,
+                )
+            }
+            Text(parte.nome ?: "Sem nome", fontWeight = FontWeight.ExtraBold, fontSize = if (destaque) 22.sp else 17.sp)
             parte.doc?.let { d ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Documento", Modifier.width(120.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(d, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { copiar(ctx, "Documento", d) }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.ContentCopy, "Copiar", Modifier.size(18.dp))
-                    }
+                if (destaque) ChipDocCliente(d)
+                else ChipCopiar(if (Conv.soDigitos(d).length == 14) "CNPJ" else "DOC", d, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface)
+            }
+            if (parte.idade != null || parte.renda != null || destaque) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (parte.idade != null || destaque) Dado("Idade", parte.idade?.let { "$it anos" } ?: "—", Modifier.weight(1f))
+                    if (parte.renda != null || destaque) Dado("Renda", parte.renda?.takeIf { it > 0 }?.let { Conv.reais(it) } ?: "sem renda", Modifier.weight(1f))
                 }
             }
-            parte.idade?.let { Linha("Idade", "$it anos") }
-            parte.renda?.let { Linha("Renda", Conv.reais(it)) }
 
             if (parte.telefones.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
-                Text("Telefones (${parte.telefones.size})", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    (if (destaque) "Telefones do cliente" else "Telefones") + " (${parte.telefones.size})",
+                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ClienteTexto,
+                )
                 parte.telefones.forEach { t ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BotaoWhats(t, ctx)
                         BotaoLigar(t, ctx)
-                        IconButton(onClick = { copiar(ctx, "Telefone", Conv.foneFormatado(t)) }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Default.ContentCopy, "Copiar", Modifier.size(18.dp))
-                        }
+                        BotaoCopiarIcone("Telefone", Conv.foneFormatado(t), MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             } else if (parte.campos.any { it.chave.contains("TELEF") }) {
-                Linha("Telefones", "nenhum informado")
+                Text("Nenhum telefone informado", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
-            if (parte.advogados.isNotEmpty()) {
-                Spacer(Modifier.height(2.dp))
-                Linha(if (parte.advogados.size > 1) "Advogados" else "Advogado", parte.advogados.joinToString("\n"))
+            if (parte.advogadosDet.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Surface(
+                    color = AdvFundo, shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, AdvBorda),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Gavel, null, Modifier.size(14.dp), tint = AdvTexto)
+                            Text(
+                                "  " + (if (destaque) "ADVOGADOS DO CLIENTE" else "ADVOGADOS") + " (${parte.advogadosDet.size})",
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AdvTexto, letterSpacing = 1.sp,
+                            )
+                        }
+                        parte.advogadosDet.forEachIndexed { i, adv ->
+                            if (i > 0) HorizontalDivider(color = AdvBorda)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(adv.rotulo, fontWeight = FontWeight.Bold, color = AdvTexto, fontSize = 15.sp)
+                                    adv.doc?.let { Text("CPF  $it", fontFamily = FontFamily.Monospace, color = AdvTexto, fontSize = 14.sp) }
+                                    adv.oab?.let { Text("OAB  $it", color = AdvTexto.copy(alpha = 0.8f), fontSize = 12.sp) }
+                                }
+                                adv.doc?.let { BotaoCopiarIcone("CPF do advogado", it, AdvTexto) }
+                                    ?: BotaoCopiarIcone("Nome do advogado", adv.nome, AdvTexto)
+                            }
+                        }
+                    }
+                }
             }
 
             val conhecidas = setOf("NOME", "DOC", "DOCUMENTO", "CPF", "CNPJ", "IDADE", "RENDA", "ADVOGADO", "ADVOGADOS")
@@ -318,4 +355,23 @@ private fun CartaoParte(titulo: String, parte: Parte, destaque: Boolean) {
                 .forEach { Linha(rotulo(it.chave), it.texto) }
         }
     }
+}
+
+@Composable
+private fun Dado(r: String, v: String, modifier: Modifier) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = RoundedCornerShape(12.dp), modifier = modifier) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(r, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(v, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        }
+    }
+}
+
+/** Botão redondo de copiar com ✓ animado. */
+@Composable
+private fun BotaoCopiarIcone(nome: String, valor: String, cor: Color) {
+    val ctx = LocalContext.current
+    var ok by remember { mutableStateOf(false) }
+    LaunchedEffect(ok) { if (ok) { delay(1400); ok = false } }
+    IconButton(onClick = { copiar(ctx, nome, valor); ok = true }, modifier = Modifier.size(40.dp)) { IconeCopiar(ok, cor, 20) }
 }

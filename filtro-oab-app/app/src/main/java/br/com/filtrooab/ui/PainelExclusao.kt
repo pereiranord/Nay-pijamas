@@ -95,6 +95,7 @@ fun PainelExclusao(
 
             Titulo("Outros")
             Marcar("Excluir quem não tem telefone", e.semTelefone) { e = e.copy(semTelefone = it) }
+            Marcar("Excluir quem já tem advogado", e.comAdvogado) { e = e.copy(comAdvogado = it) }
             NumeroRegra("Excluir valor da causa abaixo de R$", e.valorAbaixo) { e = e.copy(valorAbaixo = it) }
             Spacer(Modifier.height(6.dp))
             Text("Excluir por status:", fontSize = 14.sp)

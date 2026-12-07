@@ -31,6 +31,10 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.roundToInt
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import br.com.filtrooab.core.Processo
@@ -89,6 +93,8 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelaInicio(vm: AppVM, importar: () -> Unit) {
+    val estadoLista = androidx.compose.foundation.lazy.rememberLazyListState()
+    val fabAberto by remember { androidx.compose.runtime.derivedStateOf { estadoLista.firstVisibleItemIndex == 0 } }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -119,6 +125,7 @@ fun TelaInicio(vm: AppVM, importar: () -> Unit) {
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
+                expanded = fabAberto,
                 onClick = importar,
                 icon = { Icon(Icons.Default.UploadFile, null) },
                 text = { Text("Importar TXT") },
@@ -129,7 +136,7 @@ fun TelaInicio(vm: AppVM, importar: () -> Unit) {
         when {
             vm.carregando -> Box(Modifier.fillMaxSize().padding(pad), Alignment.Center) { CircularProgressIndicator() }
             vm.arquivos.none { it.excluidoEm == null } -> Vazio(Modifier.padding(pad), importar)
-            else -> ListaArquivos(vm, pad)
+            else -> ListaArquivos(vm, pad, estadoLista)
         }
     }
 }
@@ -141,7 +148,13 @@ private fun Vazio(modifier: Modifier, importar: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(Icons.Default.UploadFile, null, Modifier.size(72.dp), tint = Marinho.copy(alpha = 0.6f))
+        val flutua = androidx.compose.animation.core.rememberInfiniteTransition(label = "flutua")
+        val y by flutua.animateFloat(
+            0f, -10f,
+            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1400), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "y",
+        )
+        Icon(Icons.Default.UploadFile, null, Modifier.size(80.dp).graphicsLayer { translationY = y.dp.toPx() }, tint = Marinho.copy(alpha = 0.6f))
         Spacer(Modifier.height(16.dp))
         Text("Nenhum TXT ainda", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
@@ -169,9 +182,10 @@ fun AvisoPrivacidade() {
 }
 
 @Composable
-private fun ListaArquivos(vm: AppVM, pad: PaddingValues) {
+private fun ListaArquivos(vm: AppVM, pad: PaddingValues, estado: androidx.compose.foundation.lazy.LazyListState) {
     val lista = vm.arquivosOrdenados()
     LazyColumn(
+        state = estado,
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = pad.calculateTopPadding() + 10.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -219,7 +233,9 @@ private fun ListaArquivos(vm: AppVM, pad: PaddingValues) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        items(lista, key = { it.id }) { a -> CartaoArquivo(a, vm) }
+        items(lista, key = { it.id }) { a ->
+            Box(Modifier.animateItem(fadeInSpec = androidx.compose.animation.core.tween(250), fadeOutSpec = androidx.compose.animation.core.tween(150))) { CartaoArquivo(a, vm) }
+        }
         item { Box(Modifier.fillMaxWidth().padding(top = 8.dp), Alignment.Center) { AvisoPrivacidade() } }
     }
 }
@@ -232,22 +248,35 @@ private fun ListaArquivos(vm: AppVM, pad: PaddingValues) {
 @Composable
 fun PainelResumo(primeiro: Pair<String, String>, clientes: List<Processo>, titulo: String? = null) {
     val feitos = clientes.count { it.status != Status.PENDENTE }
-    Card(colors = CardDefaults.cardColors(containerColor = Marinho), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(16.dp)) {
+    val progresso by androidx.compose.animation.core.animateFloatAsState(
+        if (clientes.isEmpty()) 0f else feitos.toFloat() / clientes.size,
+        androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "progresso",
+    )
+    Card(colors = CardDefaults.cardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(22.dp), elevation = CardDefaults.cardElevation(4.dp)) {
+        Column(
+            Modifier
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF16304F), Marinho, Color(0xFF2E5283))))
+                .drawBehind {
+                    drawCircle(Color.White.copy(alpha = 0.05f), radius = size.width * 0.45f, center = androidx.compose.ui.geometry.Offset(size.width * 1.02f, -size.height * 0.1f))
+                    drawCircle(Dourado.copy(alpha = 0.10f), radius = size.width * 0.18f, center = androidx.compose.ui.geometry.Offset(size.width * 0.92f, size.height * 0.95f))
+                }
+                .padding(18.dp),
+        ) {
             if (titulo != null) {
                 Text(titulo, color = Dourado, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(8.dp))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Numero(primeiro.first, primeiro.second)
-                Numero("${clientes.size}", "clientes")
-                Numero("${clientes.sumOf { it.telefones.size }}", "telefones")
-                Numero(Conv.reaisCurto(clientes.sumOf { it.valor ?: 0.0 }), "em causas")
+                Numero(NumeroAnimado(primeiro.first.toDoubleOrNull() ?: 0.0) { "${it.roundToInt()}" }, primeiro.second)
+                Numero(NumeroAnimado(clientes.size.toDouble()) { "${it.roundToInt()}" }, "clientes")
+                Numero(NumeroAnimado(clientes.sumOf { it.telefones.size }.toDouble()) { "${it.roundToInt()}" }, "telefones")
+                Numero(NumeroAnimado(clientes.sumOf { it.valor ?: 0.0 }) { Conv.reaisCurto(it) }, "em causas")
             }
             Spacer(Modifier.height(12.dp))
             LinearProgressIndicator(
-                progress = { if (clientes.isEmpty()) 0f else feitos.toFloat() / clientes.size },
-                modifier = Modifier.fillMaxWidth().height(6.dp),
+                progress = { progresso },
+                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)),
+                drawStopIndicator = {}, gapSize = 0.dp,
                 color = Dourado, trackColor = Color.White.copy(alpha = 0.2f),
             )
             Spacer(Modifier.height(6.dp))
@@ -269,7 +298,7 @@ fun PainelResumo(primeiro: Pair<String, String>, clientes: List<Processo>, titul
 @Composable
 private fun Numero(v: String, r: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(v, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text(v, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
         Text(r, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
     }
 }
@@ -285,8 +314,11 @@ private fun CartaoArquivo(a: ArquivoTxt, vm: AppVM) {
     val total = a.clientes.size
     val pend = a.contagem(Status.PENDENTE)
 
+    val (fonte, esc) = rememberPressao()
     Card(
         onClick = { vm.abrir(Tela.Lista(a.id)) },
+        interactionSource = fonte,
+        modifier = Modifier.escala(esc),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         elevation = CardDefaults.cardElevation(1.dp),
         shape = RoundedCornerShape(16.dp),
