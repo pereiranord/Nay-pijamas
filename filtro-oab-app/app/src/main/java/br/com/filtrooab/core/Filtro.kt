@@ -3,22 +3,36 @@ package br.com.filtrooab.core
 /** Um cliente (bloco) e o TXT de onde veio. */
 data class Item(val arquivoId: Int, val p: Processo)
 
-enum class Ordem(val rotulo: String) {
-    ORIGINAL("Ordem do TXT"),
-    VALOR_DESC("Maior valor"),
-    VALOR_ASC("Menor valor"),
-    INICIO_DESC("Início mais recente"),
-    INICIO_ASC("Início mais antigo"),
-    ULTMOV_DESC("Movimento mais recente"),
-    ULTMOV_ASC("Movimento mais antigo"),
-    RENDA_DESC("Maior renda"),
-    RENDA_ASC("Menor renda"),
-    IDADE_DESC("Mais velho"),
-    IDADE_ASC("Mais novo"),
-    NOME_AZ("Nome A–Z"),
-    NOME_ZA("Nome Z–A"),
-    TELEFONES_DESC("Mais telefones"),
-    STATUS("Por status"),
+enum class Grupo { VALOR, INICIO, ULTMOV, RENDA, IDADE, NOME, TELEFONES, STATUS }
+
+/** Critérios de ordenação. Podem ser combinados (um em cima do outro). */
+enum class Ordem(val rotulo: String, val grupo: Grupo, val desc: Boolean) {
+    VALOR_DESC("Maior valor", Grupo.VALOR, true),
+    VALOR_ASC("Menor valor", Grupo.VALOR, false),
+    IDADE_DESC("Mais velho", Grupo.IDADE, true),
+    IDADE_ASC("Mais novo", Grupo.IDADE, false),
+    RENDA_DESC("Maior renda", Grupo.RENDA, true),
+    RENDA_ASC("Menor renda", Grupo.RENDA, false),
+    INICIO_DESC("Início mais recente", Grupo.INICIO, true),
+    INICIO_ASC("Início mais antigo", Grupo.INICIO, false),
+    ULTMOV_DESC("Movimento mais recente", Grupo.ULTMOV, true),
+    ULTMOV_ASC("Movimento mais antigo", Grupo.ULTMOV, false),
+    TELEFONES_DESC("Mais telefones", Grupo.TELEFONES, true),
+    NOME_AZ("Nome A–Z", Grupo.NOME, false),
+    NOME_ZA("Nome Z–A", Grupo.NOME, true),
+    STATUS("Por status", Grupo.STATUS, false),
+}
+
+/** Como juntar vários critérios de ordenação. */
+enum class ModoOrdem(val rotulo: String, val explicacao: String) {
+    EQUILIBRIO(
+        "Somar pontos",
+        "Cada critério dá pontos ao cliente e eles são somados. Quem vai bem em todos os critérios aparece primeiro.",
+    ),
+    PRIORIDADE(
+        "1º, 2º, 3º…",
+        "Ordena pelo 1º critério. O 2º só desempata quem ficou igual no 1º, e assim por diante.",
+    ),
 }
 
 enum class Tri(val rotulo: String) { TANTO_FAZ("Tanto faz"), SIM("Sim"), NAO("Não") }
@@ -52,7 +66,8 @@ data class Filtro(
     val comRenda: Tri = Tri.TANTO_FAZ,
     val comIdade: Tri = Tri.TANTO_FAZ,
     val regras: List<Regra> = emptyList(),
-    val ordem: Ordem = Ordem.ORIGINAL,
+    val ordens: List<Ordem> = emptyList(),
+    val modoOrdem: ModoOrdem = ModoOrdem.EQUILIBRIO,
 ) {
     /** Quantos filtros avançados estão ligados (para o selo do botão). */
     val quantos: Int
@@ -66,7 +81,15 @@ data class Filtro(
             comTelefone != Tri.TANTO_FAZ, comRenda != Tri.TANTO_FAZ, comIdade != Tri.TANTO_FAZ,
         ).count { it } + regras.size
 
-    val vazio get() = this.copy(ordem = Ordem.ORIGINAL) == Filtro()
+    val vazio get() = this.copy(ordens = emptyList(), modoOrdem = ModoOrdem.EQUILIBRIO) == Filtro()
+
+    /** Liga/desliga um critério. Ligar "Maior valor" desliga "Menor valor" (mesmo grupo). */
+    fun alternarOrdem(o: Ordem): Filtro =
+        if (o in ordens) copy(ordens = ordens - o)
+        else copy(ordens = ordens.filter { it.grupo != o.grupo } + o)
+
+    val textoOrdem: String
+        get() = if (ordens.isEmpty()) "Ordem do TXT" else ordens.joinToString(" + ") { it.rotulo }
 }
 
 object Filtragem {
@@ -141,31 +164,56 @@ object Filtragem {
 
     fun aplicar(itens: List<Item>, f: Filtro): List<Item> {
         val base = semStatus(itens, f).let { l -> if (f.status.isEmpty()) l else l.filter { it.p.status in f.status } }
-        return ordenar(base, f.ordem)
+        return ordenar(base, f.ordens, f.modoOrdem)
     }
 
-    fun ordenar(l: List<Item>, o: Ordem): List<Item> {
-        // nulos sempre no fim
-        fun <T : Comparable<T>> asc(sel: (Processo) -> T?) =
-            l.sortedWith(compareBy<Item> { sel(it.p) == null }.thenBy { sel(it.p) })
-        fun <T : Comparable<T>> desc(sel: (Processo) -> T?) =
-            l.sortedWith(compareBy<Item> { sel(it.p) == null }.thenByDescending { sel(it.p) })
-        return when (o) {
-            Ordem.ORIGINAL -> l.sortedWith(compareBy({ it.arquivoId }, { it.p.idx }))
-            Ordem.VALOR_DESC -> desc { it.valor }
-            Ordem.VALOR_ASC -> asc { it.valor }
-            Ordem.INICIO_DESC -> desc { it.dataInicio }
-            Ordem.INICIO_ASC -> asc { it.dataInicio }
-            Ordem.ULTMOV_DESC -> desc { it.dataUltMov }
-            Ordem.ULTMOV_ASC -> asc { it.dataUltMov }
-            Ordem.RENDA_DESC -> desc { it.renda }
-            Ordem.RENDA_ASC -> asc { it.renda }
-            Ordem.IDADE_DESC -> desc { it.idade }
-            Ordem.IDADE_ASC -> asc { it.idade }
-            Ordem.NOME_AZ -> asc { Conv.busca(it.clienteNome) }
-            Ordem.NOME_ZA -> desc { Conv.busca(it.clienteNome) }
-            Ordem.TELEFONES_DESC -> l.sortedByDescending { it.p.telefones.size }
-            Ordem.STATUS -> l.sortedBy { it.p.status.ordinal }
+    private fun chave(p: Processo, g: Grupo): Comparable<*>? = when (g) {
+        Grupo.VALOR -> p.valor
+        Grupo.INICIO -> p.dataInicio
+        Grupo.ULTMOV -> p.dataUltMov
+        Grupo.RENDA -> p.renda
+        Grupo.IDADE -> p.idade
+        Grupo.NOME -> Conv.busca(p.clienteNome)
+        Grupo.TELEFONES -> p.telefones.size
+        Grupo.STATUS -> p.status.ordinal
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun comparar(a: Comparable<*>, b: Comparable<*>) = (a as Comparable<Any>).compareTo(b)
+
+    /** Comparador de um critério: sem valor sempre no fim. */
+    private fun comparador(o: Ordem) = Comparator<Item> { x, y ->
+        val a = chave(x.p, o.grupo); val b = chave(y.p, o.grupo)
+        when {
+            a == null && b == null -> 0
+            a == null -> 1
+            b == null -> -1
+            else -> if (o.desc) comparar(b, a) else comparar(a, b)
         }
     }
+
+    private val ORIGINAL = compareBy<Item>({ it.arquivoId }, { it.p.idx })
+
+    fun ordenar(l: List<Item>, ordens: List<Ordem>, modo: ModoOrdem = ModoOrdem.EQUILIBRIO): List<Item> {
+        if (ordens.isEmpty()) return l.sortedWith(ORIGINAL)
+        val cadeia = ordens.map(::comparador).reduce { acc, c -> acc.then(c) }.then(ORIGINAL)
+        if (modo == ModoOrdem.PRIORIDADE || ordens.size == 1) return l.sortedWith(cadeia)
+
+        // Somar pontos: em cada critério o melhor ganha 1, o pior 0 (sem informação = 0).
+        val pontos = java.util.IdentityHashMap<Item, Double>()
+        for (o in ordens) {
+            val distintos = l.mapNotNull { chave(it.p, o.grupo) }.distinct().sortedWith { a, b ->
+                if (o.desc) comparar(b, a) else comparar(a, b)
+            }
+            val pos = distintos.withIndex().associate { it.value to it.index }
+            val n = distintos.size
+            for (i in l) {
+                val k = chave(i.p, o.grupo) ?: continue
+                val pt = if (n <= 1) 1.0 else 1.0 - pos.getValue(k).toDouble() / (n - 1)
+                pontos[i] = (pontos[i] ?: 0.0) + pt
+            }
+        }
+        return l.sortedWith(compareByDescending<Item> { pontos[it] ?: 0.0 }.then(cadeia))
+    }
+
 }

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
@@ -85,8 +86,8 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
     val todos = vm.itens(arquivoId)
     val f = vm.filtro(arquivoId)
     val semStatus = remember(todos, f) { Filtragem.semStatus(todos, f) }
-    val lista = remember(semStatus, f.status, f.ordem) {
-        Filtragem.ordenar(if (f.status.isEmpty()) semStatus else semStatus.filter { it.p.status in f.status }, f.ordem)
+    val lista = remember(semStatus, f.status, f.ordens, f.modoOrdem) {
+        Filtragem.ordenar(if (f.status.isEmpty()) semStatus else semStatus.filter { it.p.status in f.status }, f.ordens, f.modoOrdem)
     }
     var abrirFiltros by remember { mutableStateOf(false) }
     var menuOrdem by remember { mutableStateOf(false) }
@@ -105,23 +106,16 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
                     Column {
                         Text(arq?.codigo ?: "Todos os clientes", fontWeight = FontWeight.Bold)
                         Text(
-                            arq?.titulo ?: "${vm.arquivos.size} TXTs",
+                            arq?.let { it.advogado.ifBlank { it.titulo } } ?: "${vm.arquivos.size} TXTs",
                             fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             color = Color.White.copy(alpha = 0.75f),
                         )
                     }
                 },
                 actions = {
-                    Box {
-                        IconButton(onClick = { menuOrdem = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Ordenar", tint = Color.White) }
-                        DropdownMenu(expanded = menuOrdem, onDismissRequest = { menuOrdem = false }) {
-                            Ordem.entries.forEach { o ->
-                                DropdownMenuItem(
-                                    text = { Text(o.rotulo, fontWeight = if (o == f.ordem) FontWeight.Bold else null) },
-                                    leadingIcon = { if (o == f.ordem) Icon(Icons.Default.CheckCircle, null) },
-                                    onClick = { vm.setFiltro(arquivoId, f.copy(ordem = o)); menuOrdem = false },
-                                )
-                            }
+                    IconButton(onClick = { menuOrdem = true }) {
+                        BadgedBox(badge = { if (f.ordens.isNotEmpty()) Badge(containerColor = Dourado) { Text("${f.ordens.size}") } }) {
+                            Icon(Icons.AutoMirrored.Filled.Sort, "Ordenar", tint = Color.White)
                         }
                     }
                     IconButton(onClick = { abrirFiltros = true }) {
@@ -191,11 +185,11 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
                             fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                         )
                         Text(
-                            "Soma: ${Conv.reais(lista.sumOf { it.p.valor ?: 0.0 })}  ·  ${f.ordem.rotulo}",
+                            "Soma: ${Conv.reais(lista.sumOf { it.p.valor ?: 0.0 })}  ·  ${f.textoOrdem}",
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (!f.vazio) TextButton(onClick = { vm.setFiltro(arquivoId, br.com.filtrooab.core.Filtro(ordem = f.ordem)) }) {
+                    if (!f.vazio) TextButton(onClick = { vm.setFiltro(arquivoId, br.com.filtrooab.core.Filtro(ordens = f.ordens, modoOrdem = f.modoOrdem)) }) {
                         Text("Limpar filtros")
                     }
                 }
@@ -222,6 +216,10 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
                 )
             }
         }
+    }
+
+    if (menuOrdem) {
+        PainelOrdem(filtro = f, onMudar = { vm.setFiltro(arquivoId, it) }, onFechar = { menuOrdem = false })
     }
 
     if (abrirFiltros) {
@@ -314,9 +312,31 @@ private fun CartaoCliente(
                 val extras = listOfNotNull(
                     p.idade?.let { "$it anos" },
                     p.renda?.let { "renda ${Conv.reais(it)}" },
-                    p.ativo.firstNotNullOfOrNull { it.doc },
                 )
                 if (extras.isNotEmpty()) Text(extras.joinToString("  ·  "), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val docs = p.ativo.mapNotNull { it.doc }.distinct()
+                if (docs.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        docs.forEach { d ->
+                            Surface(
+                                onClick = { copiar(ctx, if (Conv.soDigitos(d).length == 14) "CNPJ" else "CPF", d) },
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                shape = RoundedCornerShape(50),
+                            ) {
+                                Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        (if (Conv.soDigitos(d).length == 14) "CNPJ " else "CPF ") + d,
+                                        fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Icon(Icons.Default.ContentCopy, "Copiar", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                }
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     p.numero, fontFamily = FontFamily.Monospace, fontSize = 12.sp,

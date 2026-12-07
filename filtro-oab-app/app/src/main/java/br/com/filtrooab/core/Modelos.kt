@@ -80,6 +80,8 @@ data class ArquivoTxt(
     val id: Int,
     val nomeArquivo: String,
     val apelido: String = "",
+    /** Nome do advogado digitado na importação (se vazio, usa o NOME do cabeçalho). */
+    val advogadoInformado: String = "",
     val importadoEm: Long,
     val cabecalho: List<Campo>,
     val processos: List<Processo>,
@@ -88,7 +90,7 @@ data class ArquivoTxt(
     @Transient val titulo: String = apelido.ifBlank { nomeArquivo.removeSuffix(".txt").removeSuffix(".TXT") }
     @Transient val codigo: String = "TXT #" + id.toString().padStart(3, '0')
     @Transient val oab: String = cabecalho.valor("OAB").orEmpty()
-    @Transient val advogado: String = cabecalho.valor("NOME").orEmpty()
+    @Transient val advogado: String = advogadoInformado.ifBlank { cabecalho.valor("NOME").orEmpty() }
     @Transient val dataRelatorio: String = cabecalho.valor("DATA").orEmpty()
     @Transient val totalTelefones: Int = processos.sumOf { it.telefones.size }
     @Transient val valorTotal: Double = processos.sumOf { it.valor ?: 0.0 }

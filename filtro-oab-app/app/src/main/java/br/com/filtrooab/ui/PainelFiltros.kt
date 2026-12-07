@@ -61,6 +61,7 @@ import br.com.filtrooab.core.Conv
 import br.com.filtrooab.core.Filtragem
 import br.com.filtrooab.core.Filtro
 import br.com.filtrooab.core.Item
+import br.com.filtrooab.core.ModoOrdem
 import br.com.filtrooab.core.Operador
 import br.com.filtrooab.core.Ordem
 import br.com.filtrooab.core.Regra
@@ -95,12 +96,8 @@ fun PainelFiltros(
                 TextButton(onClick = { onMudar(Filtro(texto = f.texto)) }) { Text("Limpar tudo") }
             }
 
-            Secao("Ordenar por")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Ordem.entries.forEach { o ->
-                    FilterChip(selected = f.ordem == o, onClick = { onMudar(f.copy(ordem = o)) }, label = { Text(o.rotulo) })
-                }
-            }
+            Secao("Ordenar por (pode marcar vários)")
+            SeletorOrdem(f, onMudar)
 
             Secao("Status")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -342,4 +339,74 @@ fun rotuloCategoria(c: String): String {
     val (onde, chave) = c.split(" › ", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
     val o = when (onde) { "ATIVO" -> "Polo ativo"; "PASSIVO" -> "Polo passivo"; else -> "Processo" }
     return "$o › ${rotulo(chave)}"
+}
+
+/** Critérios de ordenação empilháveis: cada um marcado ganha um número (1º, 2º…). */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+fun SeletorOrdem(f: Filtro, onMudar: (Filtro) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FilterChip(
+            selected = f.ordens.isEmpty(), onClick = { onMudar(f.copy(ordens = emptyList())) },
+            label = { Text("Ordem do TXT") },
+        )
+        Ordem.entries.forEach { o ->
+            val n = f.ordens.indexOf(o)
+            FilterChip(
+                selected = n >= 0,
+                onClick = { onMudar(f.alternarOrdem(o)) },
+                label = { Text(o.rotulo) },
+                leadingIcon = if (n >= 0) {
+                    {
+                        androidx.compose.material3.Surface(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                        ) {
+                            Text(
+                                "${n + 1}º", color = MaterialTheme.colorScheme.onPrimary, fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
+                } else null,
+            )
+        }
+    }
+    if (f.ordens.size >= 2) {
+        Spacer(Modifier.height(8.dp))
+        Text("Como juntar os critérios", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(4.dp))
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            ModoOrdem.entries.forEachIndexed { i, m ->
+                SegmentedButton(
+                    selected = f.modoOrdem == m, onClick = { onMudar(f.copy(modoOrdem = m)) },
+                    shape = SegmentedButtonDefaults.itemShape(i, ModoOrdem.entries.size),
+                    label = { Text(m.rotulo, fontSize = 13.sp) },
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(f.modoOrdem.explicacao, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Painel rápido só de ordenação (ícone de ordenar na barra de cima). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PainelOrdem(filtro: Filtro, onMudar: (Filtro) -> Unit, onFechar: () -> Unit) {
+    val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onFechar, sheetState = estado) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).navigationBarsPadding()) {
+            Text("Ordenar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                "Marque quantos quiser, um em cima do outro. Ex.: Maior valor + Mais velho + Maior renda.",
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            SeletorOrdem(filtro, onMudar)
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onFechar, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Pronto") }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
 }

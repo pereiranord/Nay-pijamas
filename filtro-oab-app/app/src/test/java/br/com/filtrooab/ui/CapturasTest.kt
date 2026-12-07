@@ -10,6 +10,10 @@ import br.com.filtrooab.core.ArquivoTxt
 import br.com.filtrooab.core.Status
 import br.com.filtrooab.core.TxtParser
 import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,5 +51,13 @@ class CapturasTest {
 
     @Test fun inicio() = tela("1_inicio", null)
     @Test fun lista() = tela("2_lista", Tela.Lista(1))
+    @Test fun ordem() {
+        var f by androidx.compose.runtime.mutableStateOf(
+            br.com.filtrooab.core.Filtro(ordens = listOf(br.com.filtrooab.core.Ordem.VALOR_DESC, br.com.filtrooab.core.Ordem.IDADE_DESC, br.com.filtrooab.core.Ordem.RENDA_DESC)),
+        )
+        regra.setContent { TemaApp { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { SeletorOrdem(f) { f = it } } } }
+        regra.waitForIdle()
+        regra.onRoot().captureRoboImage("capturas/5_ordenar.png")
+    }
     @Test fun detalhe() = tela("3_detalhe", Tela.Detalhe(1, 0))
 }

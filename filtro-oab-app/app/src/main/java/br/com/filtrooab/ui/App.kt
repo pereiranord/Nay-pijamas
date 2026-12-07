@@ -27,6 +27,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import br.com.filtrooab.core.valor
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -66,17 +75,25 @@ fun App(vm: AppVM) {
 }
 
 @Composable
-private fun DialogoImportacao(a: ArquivoTxt, vm: AppVM) {
+internal fun DialogoImportacao(a: ArquivoTxt, vm: AppVM) {
     val clientes = a.processos.size
     val pessoas = a.processos.sumOf { it.ativo.size }
+    var advogado by remember(a.id) { mutableStateOf(a.cabecalho.valor("NOME").orEmpty()) }
     AlertDialog(
         onDismissRequest = { },
         title = { Text("${a.codigo} lido") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(a.nomeArquivo, fontWeight = FontWeight.SemiBold)
-                if (a.oab.isNotBlank() || a.advogado.isNotBlank())
-                    Text("OAB ${a.oab}  ·  ${a.advogado}", style = MaterialTheme.typography.bodySmall)
+                if (a.oab.isNotBlank()) Text("OAB ${a.oab}", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(4.dp))
+                OutlinedTextField(
+                    value = advogado, onValueChange = { advogado = it },
+                    label = { Text("Nome do advogado deste TXT") },
+                    placeholder = { Text("Ex.: Dra. Maria") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                )
                 Spacer(Modifier.height(4.dp))
                 Text("• $clientes processos/blocos")
                 Text("• $pessoas pessoas no polo ativo")
@@ -93,14 +110,14 @@ private fun DialogoImportacao(a: ArquivoTxt, vm: AppVM) {
             }
         },
         confirmButton = {
-            Button(onClick = { vm.confirmarImportacao(a, salvar = true) }) {
+            Button(onClick = { vm.confirmarImportacao(a, salvar = true, advogado = advogado) }) {
                 Icon(Icons.Default.Save, null, Modifier.size(18.dp)); Text("  Salvar")
             }
         },
         dismissButton = {
             Row {
                 TextButton(onClick = { vm.descartarImportacao(a) }) { Text("Cancelar") }
-                OutlinedButton(onClick = { vm.confirmarImportacao(a, salvar = false) }) {
+                OutlinedButton(onClick = { vm.confirmarImportacao(a, salvar = false, advogado = advogado) }) {
                     Icon(Icons.Default.Visibility, null, Modifier.size(18.dp)); Text("  Só visualizar")
                 }
             }

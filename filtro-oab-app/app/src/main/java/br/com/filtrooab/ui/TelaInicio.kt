@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
@@ -163,7 +164,7 @@ private fun ListaArquivos(vm: AppVM, pad: PaddingValues) {
             OutlinedTextField(
                 value = vm.buscaArquivos, onValueChange = { vm.buscaArquivos = it },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
-                placeholder = { Text("Buscar TXT por nome, OAB, #id…") },
+                placeholder = { Text("Buscar por advogado, nome, OAB, #id…") },
                 leadingIcon = { Icon(Icons.Default.Search, null) },
                 trailingIcon = {
                     if (vm.buscaArquivos.isNotEmpty()) IconButton(onClick = { vm.buscaArquivos = "" }) { Icon(Icons.Default.Close, null) }
@@ -221,6 +222,7 @@ private val FMT_DATA = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR"))
 private fun CartaoArquivo(a: ArquivoTxt, vm: AppVM) {
     var menu by remember { mutableStateOf(false) }
     var renomear by remember { mutableStateOf(false) }
+    var editarAdv by remember { mutableStateOf(false) }
     var excluir by remember { mutableStateOf(false) }
     val total = a.processos.size
     val pend = a.contagem(Status.PENDENTE)
@@ -259,6 +261,10 @@ private fun CartaoArquivo(a: ArquivoTxt, vm: AppVM) {
                             onClick = { menu = false; vm.salvarNoAparelho(a.id) },
                         )
                         DropdownMenuItem(
+                            text = { Text("Nome do advogado") }, leadingIcon = { Icon(Icons.Default.Person, null) },
+                            onClick = { menu = false; editarAdv = true },
+                        )
+                        DropdownMenuItem(
                             text = { Text("Renomear") }, leadingIcon = { Icon(Icons.Default.Edit, null) },
                             onClick = { menu = false; renomear = true },
                         )
@@ -269,14 +275,18 @@ private fun CartaoArquivo(a: ArquivoTxt, vm: AppVM) {
                     }
                 }
             }
-            Text(a.titulo, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (a.oab.isNotBlank() || a.advogado.isNotBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Person, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.secondary)
                 Text(
-                    listOf(a.oab.takeIf { it.isNotBlank() }?.let { "OAB $it" }, a.advogado.takeIf { it.isNotBlank() })
-                        .filterNotNull().joinToString("  ·  "),
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    " " + a.advogado.ifBlank { "Advogado não informado" },
+                    fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    color = if (a.advogado.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 )
             }
+            Text(
+                listOf(a.titulo, a.oab.takeIf { it.isNotBlank() }?.let { "OAB $it" }).filterNotNull().joinToString("  ·  "),
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Info(Icons.Default.Groups, "$total clientes")
@@ -302,6 +312,16 @@ private fun CartaoArquivo(a: ArquivoTxt, vm: AppVM) {
             text = { OutlinedTextField(nome, { nome = it }, singleLine = true) },
             confirmButton = { Button(onClick = { vm.renomear(a.id, nome); renomear = false }) { Text("Salvar") } },
             dismissButton = { TextButton(onClick = { renomear = false }) { Text("Cancelar") } },
+        )
+    }
+    if (editarAdv) {
+        var nome by remember { mutableStateOf(a.advogado) }
+        AlertDialog(
+            onDismissRequest = { editarAdv = false },
+            title = { Text("Advogado do ${a.codigo}") },
+            text = { OutlinedTextField(nome, { nome = it }, singleLine = true, label = { Text("Nome do advogado") }) },
+            confirmButton = { Button(onClick = { vm.definirAdvogado(a.id, nome); editarAdv = false }) { Text("Salvar") } },
+            dismissButton = { TextButton(onClick = { editarAdv = false }) { Text("Cancelar") } },
         )
     }
     if (excluir) {

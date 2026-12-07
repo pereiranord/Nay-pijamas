@@ -35,7 +35,7 @@ sealed interface Tela {
 
 enum class OrdemArquivos(val rotulo: String) {
     RECENTES("Mais recentes"), ANTIGOS("Mais antigos"), MAIS_CLIENTES("Mais clientes"),
-    MENOS_CLIENTES("Menos clientes"), MAIOR_VALOR("Maior valor"), MAIS_PENDENTES("Mais pendentes"), NOME("Nome A–Z"),
+    MENOS_CLIENTES("Menos clientes"), ADVOGADO("Advogado A–Z"), MAIOR_VALOR("Maior valor"), MAIS_PENDENTES("Mais pendentes"), NOME("Nome A–Z"),
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -105,9 +105,9 @@ class AppVM(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun confirmarImportacao(a: ArquivoTxt, salvar: Boolean) {
+    fun confirmarImportacao(a: ArquivoTxt, salvar: Boolean, advogado: String) {
         pendentes.remove(a)
-        val novo = a.copy(salvo = salvar)
+        val novo = a.copy(salvo = salvar, advogadoInformado = advogado.trim())
         arquivos.add(0, novo)
         if (salvar) viewModelScope.launch(escrita) { repo.salvar(novo) }
         abrir(Tela.Lista(novo.id))
@@ -167,6 +167,11 @@ class AppVM(app: Application) : AndroidViewModel(app) {
         trocar(a.copy(apelido = nome.trim()))
     }
 
+    fun definirAdvogado(id: Int, nome: String) {
+        val a = arquivo(id) ?: return
+        trocar(a.copy(advogadoInformado = nome.trim()))
+    }
+
     fun excluir(id: Int) {
         arquivos.removeAll { it.id == id }
         filtros.remove(id)
@@ -187,6 +192,7 @@ class AppVM(app: Application) : AndroidViewModel(app) {
             OrdemArquivos.MENOS_CLIENTES -> base.sortedBy { it.processos.size }
             OrdemArquivos.MAIOR_VALOR -> base.sortedByDescending { it.valorTotal }
             OrdemArquivos.MAIS_PENDENTES -> base.sortedByDescending { a -> a.processos.count { it.status == Status.PENDENTE } }
+            OrdemArquivos.ADVOGADO -> base.sortedBy { br.com.filtrooab.core.Conv.busca(it.advogado) }
             OrdemArquivos.NOME -> base.sortedBy { br.com.filtrooab.core.Conv.busca(it.titulo) }
         }
     }

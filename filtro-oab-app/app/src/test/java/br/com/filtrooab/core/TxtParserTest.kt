@@ -61,7 +61,7 @@ class TxtParserTest {
     fun filtros() {
         val r = TxtParser.parse(recurso("exemplo_ficticio.txt"))
         val itens = r.processos.map { Item(1, it) }
-        assertEquals(listOf(1, 0, 2), Filtragem.aplicar(itens, Filtro(ordem = Ordem.VALOR_DESC)).map { it.p.idx })
+        assertEquals(listOf(1, 0, 2), Filtragem.aplicar(itens, Filtro(ordens = listOf(Ordem.VALOR_DESC))).map { it.p.idx })
         assertEquals(1, Filtragem.aplicar(itens, Filtro(valorMin = 100000.0)).size)
         assertEquals(2, Filtragem.aplicar(itens, Filtro(texto = "fictícia")).size) // sem acento
         assertEquals(1, Filtragem.aplicar(itens, Filtro(texto = "98888")).size)  // telefone
@@ -78,6 +78,23 @@ class TxtParserTest {
             listOf(2),
             Filtragem.aplicar(itens, Filtro(inicioAte = Conv.data("31/12/2023"))).map { it.p.idx },
         )
+    }
+
+    @Test
+    fun ordensEmpilhadas() {
+        val r = TxtParser.parse(recurso("exemplo_ficticio.txt"))
+        val itens = r.processos.map { Item(1, it) }
+        // idades: #0=47, #1=62, #2=35 ; valores: #0=15 mil, #1=1,25 mi, #2=800
+        assertEquals(listOf(1, 0, 2), Filtragem.ordenar(itens, listOf(Ordem.VALOR_DESC, Ordem.IDADE_DESC)).map { it.p.idx })
+        // somar pontos: maior valor + mais novo -> #0 (meio nos dois) empata com os extremos; desempate pelo 1º critério
+        val f = Filtro().alternarOrdem(Ordem.VALOR_DESC).alternarOrdem(Ordem.IDADE_ASC)
+        assertEquals(listOf(Ordem.VALOR_DESC, Ordem.IDADE_ASC), f.ordens)
+        assertEquals(listOf(1, 0, 2), Filtragem.aplicar(itens, f).map { it.p.idx })
+        // ligar "Menor valor" substitui "Maior valor" mantendo o outro
+        assertEquals(listOf(Ordem.IDADE_ASC, Ordem.VALOR_ASC), f.alternarOrdem(Ordem.VALOR_ASC).ordens)
+        // prioridade
+        val pr = Filtragem.ordenar(itens, listOf(Ordem.IDADE_ASC, Ordem.VALOR_DESC), br.com.filtrooab.core.ModoOrdem.PRIORIDADE)
+        assertEquals(listOf(2, 0, 1), pr.map { it.p.idx })
     }
 
     @Test
