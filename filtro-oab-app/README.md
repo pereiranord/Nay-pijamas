@@ -3,9 +3,10 @@
 APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados nunca saem do aparelho
 (o backup na nuvem também está desligado).
 
-📦 APK pronto: [`apk/FiltroOAB-v1.0.apk`](apk/FiltroOAB-v1.0.apk) (Android 8 ou mais novo)
+📦 APK pronto: [`apk/FiltroOAB-v1.1.apk`](apk/FiltroOAB-v1.1.apk) (Android 8 ou mais novo)
 
 ## Como funciona
+- Ao importar, o app pergunta o **nome do advogado** daquele TXT (dá pra mudar depois pelo menu ⋮).
 - **Importar TXT** (ou "Abrir com → Filtro OAB" direto do WhatsApp). Cada TXT vira um arquivo com ID: `TXT #001`, `TXT #002`…
 - Depois de ler o arquivo o app pergunta: **Salvar no aparelho** ou **Só visualizar** (este some ao fechar o app; dá pra salvar depois pelo menu ⋮).
 - O leitor pega o que vem **antes dos `:`** como categoria e o que vem **depois** como valor.
@@ -14,7 +15,8 @@ APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados 
   Todos os telefones viram botões que abrem o WhatsApp, além do botão de ligar e do de copiar.
 - **Tela inicial**: resumo geral e lista de TXT, ordenada por mais recentes, mais clientes, menos clientes, maior valor, mais pendentes…
 - **Dentro do TXT**: busca (nome, CPF com ou sem pontos, telefone, nº do processo, advogado), chips de status com contagem,
-  ordenação e um **filtro avançado** com estas opções:
+  **CPF com botão de copiar no próprio cartão**, **ordenações empilháveis** (ex.: Maior valor + Mais velho + Maior renda,
+  somando pontos ou por prioridade 1º/2º/3º) e um **filtro avançado** em que cada filtro ligado restringe mais a lista com estas opções:
   - faixas de valor da causa, renda e idade (com atalhos)
   - período da data de início e do último movimento
   - tribunal, classe, assunto e órgão julgador (com contagem)
