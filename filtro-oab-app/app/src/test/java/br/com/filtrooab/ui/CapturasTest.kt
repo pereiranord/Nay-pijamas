@@ -85,6 +85,7 @@ class CapturasTest {
     @Test fun mesmoCpf() {
         val vm = AppVM(ApplicationProvider.getApplicationContext())
         vm.mostrarTutorial = false
+        vm.mudarConfig { it.copy(mensagem = "{saudacao}, {primeiro}! Sou {advogado}.\nSeus processos:\n{processos}\nTotal: {valortotal}") }
         val txt = javaClass.classLoader!!.getResource("exemplo_ficticio.txt")!!.readText()
             .replace("000.000.000-00", "529.982.247-25").replace("111.111.111-11", "529.982.247-25")
         val r = TxtParser.parse(txt)
@@ -97,6 +98,8 @@ class CapturasTest {
         regra.onAllNodes(androidx.compose.ui.test.hasText("Marcar todos", substring = true))[0].performScrollTo()
         regra.waitForIdle()
         regra.onRoot().captureRoboImage("capturas/11_mesmo_cpf.png")
+        regra.mainClock.advanceTimeBy(3000)   // blocos de baixo entram em cascata
+        regra.waitForIdle()
         regra.onAllNodes(androidx.compose.ui.test.hasText("Copiar mensagem", substring = true))[0].performScrollTo()
         regra.waitForIdle()
         regra.onRoot().captureRoboImage("capturas/12_mensagem_na_ficha.png")
