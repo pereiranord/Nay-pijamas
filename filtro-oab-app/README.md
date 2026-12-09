@@ -3,7 +3,7 @@
 APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados nunca saem do aparelho
 (o backup na nuvem também está desligado).
 
-📦 APK pronto: [`apk/FiltroOAB-v1.8.apk`](apk/FiltroOAB-v1.8.apk) (Android 8 ou mais novo)
+📦 APK pronto: [`apk/FiltroOAB-v2.0.apk`](apk/FiltroOAB-v2.0.apk) (Android 8 ou mais novo)
 
 ## Como funciona
 - Ao importar, o app pergunta o **nome do advogado** daquele TXT (dá pra mudar depois pelo menu ⋮).
@@ -55,6 +55,20 @@ APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados 
   Aceita também `[código]`, maiúscula/acento e apelidos (`{causa}`, `{número}`, `{vara}`, `{meunome}`). Nos Ajustes, é só tocar no código para inserir.
 - **Tema** claro, escuro ou igual ao celular.
 - **Dados**: quanto ocupa no aparelho e "Apagar tudo" (pede para digitar APAGAR).
+
+## Fichas (v1.9 / v2.0)
+
+- **Deslizar para o lado** troca de ficha; as setas de cima também. A ordem fica fixa desde que a ficha foi aberta:
+  mudar a situação (Já foi, Fechado...) não tira a ficha da sequência.
+- **Telefones na ficha**: adicionar números novos e marcar números do TXT como desatualizados.
+- **Copiar ficha**: a ficha inteira em texto, no mesmo formato do TXT (com telefones adicionados, situação e anotações).
+- **Mesma pessoa por CPF**: a ficha mostra os outros processos do mesmo CPF (em qualquer TXT ativo).
+  Processos na lixeira, TXT na lixeira e TXT arquivado **não entram**. Os que não passam no filtro da lista
+  aparecem recolhidos como "fora do filtro" e não vão na mensagem.
+- **Juntar fichas do mesmo CPF** (nos filtros): uma ficha por pessoa na lista.
+- **Mensagem pronta**: 25 códigos, incluindo `{processos}` (processos múltiplos: número e valor de cada processo do CPF),
+  `{qtdprocessos}`, `{valortotal}`, `{saudacao}`, `{hoje}`, `{cpf}`, `{idade}`, `{renda}`, `{telefone}`, `{reu}`,
+  `{movimentacao}`, `{ultimadata}`, `{link}`, `{advcliente}`.
 
 ## Compilar
 Precisa de JDK 17+ e do Android SDK (platform 35). Para manter a mesma assinatura (e assim atualizar o app sem perder os dados),
