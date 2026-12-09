@@ -77,6 +77,17 @@ object Conv {
         return out.toList()
     }
 
+    /** Um número digitado à mão -> só dígitos com 55 na frente, ou null se não parece telefone. */
+    fun normalizarTelefone(s: String): String? {
+        var d = s.filter { it.isDigit() }
+        if (d.startsWith("0") && (d.length == 11 || d.length == 12)) d = d.drop(1) // 0 + DDD
+        return when {
+            (d.length == 12 || d.length == 13) && d.startsWith("55") -> d
+            d.length == 10 || d.length == 11 -> "55$d"
+            else -> null
+        }
+    }
+
     fun foneFormatado(d: String): String {
         val local = if (d.length >= 12 && d.startsWith("55")) d.drop(2) else d
         return when (local.length) {

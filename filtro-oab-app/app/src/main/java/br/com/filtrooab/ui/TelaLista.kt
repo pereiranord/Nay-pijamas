@@ -243,7 +243,7 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
                     emSelecao = selecao.isNotEmpty(),
                     onClick = {
                         if (selecao.isNotEmpty()) { if (chave in selecao) selecao.remove(chave) else selecao.add(chave) }
-                        else vm.abrir(Tela.Detalhe(item.arquivoId, item.p.idx))
+                        else vm.abrirFicha(lista.map { it.arquivoId to it.p.idx }, chave)
                     },
                     onLongClick = { if (chave in selecao) selecao.remove(chave) else selecao.add(chave) },
                     onFavorito = { vm.alterarProcesso(item.arquivoId, item.p.idx) { it.copy(favorito = !it.favorito) } },

@@ -84,7 +84,7 @@ fun PilulaStatus(s: Status, modifier: Modifier = Modifier) {
 @Composable
 fun BotaoWhats(fone: String, ctx: Context, compacto: Boolean = false, nome: String? = null) {
     val cfg = LocalConfig.current
-    val dados = LocalMsg.current.copy(nome = nome)
+    val dados = LocalMsg.current.copy(nome = nome, fone = fone)
     Surface(
         onClick = { abrirWhatsApp(ctx, fone, cfg, dados) },
         color = VerdeWhats.copy(alpha = 0.12f),

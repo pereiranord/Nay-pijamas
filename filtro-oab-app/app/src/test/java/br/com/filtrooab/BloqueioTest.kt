@@ -62,3 +62,48 @@ class BloqueioTest {
         assertFalse("dentro de um TXT não mostra a barra", vm.mostrarBarra)
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class FichasTest {
+    private fun vm(): AppVM {
+        val vm = AppVM(ApplicationProvider.getApplicationContext())
+        val txt = javaClass.classLoader!!.getResource("exemplo_ficticio.txt")!!.readText()
+        val r = br.com.filtrooab.core.TxtParser.parse(txt)
+        vm.arquivos.clear()
+        vm.arquivos += br.com.filtrooab.core.ArquivoTxt(1, "a.txt", importadoEm = 0, cabecalho = r.cabecalho, processos = r.processos, salvo = false)
+        return vm
+    }
+
+    @Test fun mudarSituacaoNaoTiraDaSequencia() {
+        val vm = vm()
+        // lista filtrada "Não foi" -> todos os 3
+        val f = br.com.filtrooab.core.Filtro(status = setOf(br.com.filtrooab.core.Status.PENDENTE))
+        vm.setFiltro(1, f)
+        val lista = br.com.filtrooab.core.Filtragem.aplicar(vm.itens(1), vm.filtro(1)).map { it.arquivoId to it.p.idx }
+        assertEquals(3, lista.size)
+        vm.abrirFicha(lista, lista[0])
+        // marca a 1ª como "Já foi": ela sai do filtro, mas não das setas
+        vm.marcar(listOf(lista[0]), br.com.filtrooab.core.Status.CONTATADO)
+        val seq = vm.sequenciaPara(1, lista[0].second)
+        assertEquals(lista, seq)
+        assertEquals(1, seq.indexOf(lista[1]))
+        // e a lista do TXT (com o filtro) já não mostra ela
+        assertEquals(2, br.com.filtrooab.core.Filtragem.aplicar(vm.itens(1), vm.filtro(1)).size)
+    }
+
+    @Test fun adicionarTelefone() {
+        val vm = vm()
+        assertEquals(null, vm.adicionarTelefone(1, 0, "(11) 97777-6666"))
+        assertTrue("5511977776666" in vm.arquivo(1)!!.processos[0].telefones)
+        assertEquals("Esse número já está na ficha", vm.adicionarTelefone(1, 0, "11977776666"))
+        assertTrue(vm.adicionarTelefone(1, 0, "123")!!.startsWith("Número inválido"))
+        val velho = vm.arquivo(1)!!.processos[0].ativo[0].telefones[0]
+        vm.marcarDesatualizado(1, 0, velho, true)
+        assertFalse(velho in vm.arquivo(1)!!.processos[0].telefones)
+        vm.marcarDesatualizado(1, 0, velho, false)
+        assertTrue(velho in vm.arquivo(1)!!.processos[0].telefones)
+        vm.removerTelefoneExtra(1, 0, "5511977776666")
+        assertFalse("5511977776666" in vm.arquivo(1)!!.processos[0].telefones)
+    }
+}

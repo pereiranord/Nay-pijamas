@@ -320,6 +320,10 @@ private val ROTULO_CODIGO = mapOf(
     "processo" to "Nº do processo", "advogado" to "Advogado(a)", "oab" to "OAB",
     "tribunal" to "Tribunal", "classe" to "Classe", "assunto" to "Assunto",
     "orgao" to "Vara / órgão", "data" to "Data de início",
+    "saudacao" to "Bom dia/tarde/noite", "hoje" to "Data de hoje", "cpf" to "CPF do cliente",
+    "idade" to "Idade", "renda" to "Renda", "telefone" to "Telefone chamado",
+    "reu" to "Parte contrária", "movimentacao" to "Última movimentação", "ultimadata" to "Data último mov.",
+    "link" to "Link do processo", "advcliente" to "Adv. do cliente",
 )
 
 /** Processo fictício só para mostrar o exemplo da mensagem. */
@@ -331,14 +335,23 @@ private val EXEMPLO_MSG: br.com.filtrooab.core.DadosMensagem by lazy {
             c("PROCESSO", "1234567-89.2024.8.26.0100"), c("TRIBUNAL", "TJSP"),
             c("CLASSE", "PROCEDIMENTO COMUM CIVEL"), c("ASSUNTO", "APOSENTADORIA POR IDADE"),
             c("VALOR", "R$ 85.000,00"), c("DATA INICIO", "10/03/2024"), c("ORGAO JULGADOR", "2ª VARA CIVEL"),
+            c("DATA ULTIMO MOVIMENTO", "01/12/2026"), c("DESCRICAO", "Conclusos para despacho"),
+            c("LINK", "https://exemplo.invalid/processo/1234567"),
         ),
-        ativo = emptyList(), passivo = emptyList(),
+        ativo = listOf(
+            br.com.filtrooab.core.Parte(
+                listOf(c("NOME", "MARIA DA SILVA SOUZA"), c("DOC", "000.000.000-00"), c("IDADE", "62 anos"), c("RENDA", "R$ 2.500,00"),
+                    c("ADVOGADO", "DR. JOSE EXEMPLO (CPF: ***********)")),
+                telefones = listOf("5511988887777"),
+            ),
+        ),
+        passivo = listOf(br.com.filtrooab.core.Parte(listOf(c("NOME", "INSS")))),
     )
     val arq = br.com.filtrooab.core.ArquivoTxt(
         id = 0, nomeArquivo = "exemplo.txt", advogadoInformado = "Dra. Ana Exemplo", importadoEm = 0,
         cabecalho = listOf(c("OAB", "000000/SP")), processos = emptyList(),
     )
-    br.com.filtrooab.core.DadosMensagem(nome = "MARIA DA SILVA SOUZA", processo = proc, arquivo = arq)
+    br.com.filtrooab.core.DadosMensagem(nome = "MARIA DA SILVA SOUZA", processo = proc, arquivo = arq, fone = "5511988887777")
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

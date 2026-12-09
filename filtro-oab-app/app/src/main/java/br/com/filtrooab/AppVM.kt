@@ -119,6 +119,48 @@ class AppVM(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(escrita) { repo.apagarDados(); tamanhoDados = 0 }
     }
 
+    // ---------- fichas: sequência das setas / deslize ----------
+    /**
+     * Ordem das fichas "congelada" quando a ficha é aberta a partir de uma lista.
+     * Mudar a situação (Já foi, Fechado...) NÃO tira a ficha da sequência,
+     * então as setas e o deslize continuam funcionando.
+     */
+    val sequenciaFichas = mutableStateListOf<Pair<Int, Int>>()
+
+    fun abrirFicha(sequencia: List<Pair<Int, Int>>, alvo: Pair<Int, Int>) {
+        sequenciaFichas.clear()
+        sequenciaFichas.addAll(if (alvo in sequencia) sequencia else listOf(alvo))
+        abrir(Tela.Detalhe(alvo.first, alvo.second))
+    }
+
+    /** Sequência usada na ficha: a congelada, ou os clientes do TXT. */
+    fun sequenciaPara(arquivoId: Int, idx: Int): List<Pair<Int, Int>> {
+        val existe = { k: Pair<Int, Int> -> arquivo(k.first)?.processos?.any { it.idx == k.second && it.excluidoEm == null } == true }
+        val seq = sequenciaFichas.filter(existe)
+        if ((arquivoId to idx) in seq) return seq
+        return arquivo(arquivoId)?.clientes?.map { arquivoId to it.idx }.orEmpty()
+    }
+
+    // ---------- telefones da ficha ----------
+    /** Adiciona um número na ficha. Devolve o motivo se não der. */
+    fun adicionarTelefone(arquivoId: Int, idx: Int, digitado: String): String? {
+        val n = br.com.filtrooab.core.Conv.normalizarTelefone(digitado) ?: return "Número inválido. Use DDD + número, ex.: (11) 98888-7777"
+        val p = arquivo(arquivoId)?.processos?.firstOrNull { it.idx == idx } ?: return "Ficha não encontrada"
+        if (n in p.telefones) return "Esse número já está na ficha"
+        alterarProcesso(arquivoId, idx) {
+            it.copy(telefonesExtras = it.telefonesExtras + n, telefonesDesatualizados = it.telefonesDesatualizados - n)
+        }
+        return null
+    }
+
+    fun removerTelefoneExtra(arquivoId: Int, idx: Int, fone: String) =
+        alterarProcesso(arquivoId, idx) { it.copy(telefonesExtras = it.telefonesExtras - fone) }
+
+    fun marcarDesatualizado(arquivoId: Int, idx: Int, fone: String, sim: Boolean) =
+        alterarProcesso(arquivoId, idx) {
+            it.copy(telefonesDesatualizados = if (sim) (it.telefonesDesatualizados + fone).distinct() else it.telefonesDesatualizados - fone)
+        }
+
     // ---------- abas ----------
     val abaAtual: Aba? get() = when (val t = telaAtual) {
         Tela.Inicio -> Aba.INICIO

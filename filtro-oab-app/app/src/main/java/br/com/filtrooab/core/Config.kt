@@ -72,6 +72,10 @@ data class DadosMensagem(
     val nome: String? = null,
     val processo: Processo? = null,
     val arquivo: ArquivoTxt? = null,
+    /** Número que está sendo aberto no WhatsApp. */
+    val fone: String? = null,
+    /** Hora usada para {saudacao} e {hoje} (null = agora). */
+    val agora: java.time.LocalDateTime? = null,
 )
 
 /**
@@ -92,6 +96,17 @@ object MensagemPronta {
         "assunto" to "Assunto",
         "orgao" to "Órgão julgador / vara",
         "data" to "Data de início do processo",
+        "saudacao" to "Bom dia / Boa tarde / Boa noite (pela hora)",
+        "hoje" to "Data de hoje",
+        "cpf" to "CPF do cliente",
+        "idade" to "Idade do cliente",
+        "renda" to "Renda do cliente",
+        "telefone" to "Telefone que está sendo chamado",
+        "reu" to "Parte contrária (polo passivo)",
+        "movimentacao" to "Última movimentação do processo",
+        "ultimadata" to "Data do último movimento",
+        "link" to "Link do processo",
+        "advcliente" to "Advogado(s) que já atendem o cliente",
     )
 
     fun nomeBonito(nome: String): String =
@@ -108,6 +123,13 @@ object MensagemPronta {
         "numero" to "processo", "numerodoprocesso" to "processo", "numeroprocesso" to "processo", "n" to "processo",
         "adv" to "advogado", "advogada" to "advogado", "meunome" to "advogado",
         "vara" to "orgao", "orgaojulgador" to "orgao", "datainicio" to "data", "inicio" to "data",
+        "saudação" to "saudacao", "cumprimento" to "saudacao", "bomdia" to "saudacao",
+        "datahoje" to "hoje", "documento" to "cpf", "doc" to "cpf", "cnpj" to "cpf",
+        "fone" to "telefone", "numerodotelefone" to "telefone", "celular" to "telefone",
+        "parte" to "reu", "partecontraria" to "reu", "requerido" to "reu", "empresa" to "reu",
+        "ultimamovimentacao" to "movimentacao", "andamento" to "movimentacao",
+        "ultimomovimento" to "ultimadata", "dataultimomovimento" to "ultimadata",
+        "advogadodocliente" to "advcliente", "advogadosdocliente" to "advcliente",
     )
 
     fun valorDe(codigoEscrito: String, d: DadosMensagem): String? {
@@ -126,8 +148,29 @@ object MensagemPronta {
             "assunto" -> p?.assunto?.let { bonitoSeMaiusculo(it) }.orEmpty()
             "orgao" -> p?.orgao?.let { bonitoSeMaiusculo(it) }.orEmpty()
             "data" -> p?.dataInicio?.let { Conv.dataTexto(it) }.orEmpty()
+            "saudacao" -> when ((d.agora ?: java.time.LocalDateTime.now()).hour) {
+                in 5..11 -> "Bom dia"; in 12..17 -> "Boa tarde"; else -> "Boa noite"
+            }
+            "hoje" -> Conv.dataTexto((d.agora ?: java.time.LocalDateTime.now()).toLocalDate().toEpochDay())
+            "cpf" -> cliente(d)?.doc?.trim().orEmpty()
+            "idade" -> cliente(d)?.idade?.toString().orEmpty()
+            "renda" -> cliente(d)?.renda?.let { Conv.reais(it) }.orEmpty()
+            "telefone" -> d.fone?.let { Conv.foneFormatado(it) }.orEmpty()
+            "reu" -> p?.passivo?.mapNotNull { it.nome }?.joinToString(", ") { bonitoSeMaiusculo(it) }.orEmpty()
+            "movimentacao" -> p?.campos?.valor("DESCRICAO", "ULTIMA MOVIMENTACAO")?.trim().orEmpty()
+            "ultimadata" -> p?.dataUltMov?.let { Conv.dataTexto(it) }.orEmpty()
+            "link" -> p?.link.orEmpty()
+            "advcliente" -> p?.advogadosCliente?.joinToString(", ") { bonitoSeMaiusculo(it.nome) }.orEmpty()
             else -> null // código desconhecido: deixa como foi escrito
         }
+    }
+
+    /** A parte do polo ativo de quem é o nome/telefone (ou a primeira). */
+    private fun cliente(d: DadosMensagem): Parte? {
+        val ativos = d.processo?.ativo.orEmpty()
+        return ativos.firstOrNull { d.fone != null && d.fone in it.telefones }
+            ?: ativos.firstOrNull { d.nome != null && it.nome == d.nome }
+            ?: ativos.firstOrNull()
     }
 
     private val CODIGO = Regex("""[{\[]\s*([^{}\[\]\n]{1,20}?)\s*[}\]]""")

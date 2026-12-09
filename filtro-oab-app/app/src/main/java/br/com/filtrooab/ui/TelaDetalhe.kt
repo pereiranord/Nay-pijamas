@@ -1,5 +1,21 @@
 package br.com.filtrooab.ui
 
+import androidx.compose.material.icons.filled.Close
+
+import androidx.compose.material.icons.filled.PhoneDisabled
+
+import androidx.compose.material.icons.filled.AddIcCall
+
+import androidx.compose.animation.animateContentSize
+
+import kotlinx.coroutines.launch
+
+import androidx.compose.runtime.rememberCoroutineScope
+
+import androidx.compose.foundation.pager.rememberPagerState
+
+import androidx.compose.foundation.pager.HorizontalPager
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -68,26 +84,28 @@ import br.com.filtrooab.core.Status
 import br.com.filtrooab.core.TxtParser
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
-    val arq = vm.arquivo(arquivoId)
-    val p = arq?.processos?.firstOrNull { it.idx == idx }?.takeIf { it.excluidoEm == null }
+    // Ordem fixa das fichas (congelada ao abrir): mudar a situação não tira a ficha das setas.
+    val seq = vm.sequenciaPara(arquivoId, idx)
+    if (seq.isEmpty()) { LaunchedEffect(Unit) { vm.voltar() }; return }
+    val escopo = rememberCoroutineScope()
+    val pager = rememberPagerState(initialPage = seq.indexOf(arquivoId to idx).coerceAtLeast(0)) { seq.size }
+    val pos = pager.currentPage.coerceIn(0, seq.lastIndex)
+    val atual = seq[pos]
+    val arq = vm.arquivo(atual.first)
+    val p = arq?.processos?.firstOrNull { it.idx == atual.second }
     var confirmarLixeira by remember { mutableStateOf(false) }
-    if (arq == null || p == null) { LaunchedEffect(Unit) { vm.voltar() }; return }
-    val ctx = LocalContext.current
 
-    // navegação anterior/próximo dentro da lista filtrada de onde veio
-    val origem = vm.pilha.getOrNull(vm.pilha.size - 2) as? Tela.Lista
-    val sequencia = remember(origem, vm.arquivos.toList()) {
-        if (origem == null) emptyList()
-        else Filtragem.aplicar(vm.itens(origem.arquivoId), vm.filtro(origem.arquivoId)).map { it.arquivoId to it.p.idx }
+    // a pilha acompanha a ficha que está na tela (para voltar e reabrir no lugar certo)
+    LaunchedEffect(atual) {
+        val t = vm.pilha.lastOrNull()
+        if (t is Tela.Detalhe && (t.arquivoId != atual.first || t.idx != atual.second)) {
+            vm.pilha[vm.pilha.lastIndex] = Tela.Detalhe(atual.first, atual.second)
+        }
     }
-    val pos = sequencia.indexOf(arquivoId to idx)
-    fun ir(d: Int) {
-        val alvo = sequencia.getOrNull(pos + d) ?: return
-        vm.pilha[vm.pilha.lastIndex] = Tela.Detalhe(alvo.first, alvo.second)
-    }
+    fun ir(d: Int) { escopo.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, seq.lastIndex)) } }
 
     Scaffold(
         topBar = {
@@ -95,23 +113,24 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
                 navigationIcon = { IconButton(onClick = { vm.voltar() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
                 title = {
                     Column {
-                        Text("Cliente #${p.idx + 1}", fontWeight = FontWeight.Bold)
+                        Text("Cliente #${(p?.idx ?: 0) + 1}", fontWeight = FontWeight.Bold)
                         Text(
-                            arq.codigo + if (pos >= 0) "  ·  ${pos + 1} de ${sequencia.size}" else "",
+                            (arq?.codigo ?: "") + "  ·  ${pos + 1} de ${seq.size}",
                             fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f),
                         )
                     }
                 },
                 actions = {
                     IconButton(onClick = { ir(-1) }, enabled = pos > 0) { Icon(Icons.Default.ChevronLeft, "Anterior", tint = Color.White) }
-                    IconButton(onClick = { ir(1) }, enabled = pos >= 0 && pos < sequencia.size - 1) {
+                    IconButton(onClick = { ir(1) }, enabled = pos < seq.size - 1) {
                         Icon(Icons.Default.ChevronRight, "Próximo", tint = Color.White)
                     }
-                    IconButton(onClick = { confirmarLixeira = true }) {
+                    IconButton(onClick = { confirmarLixeira = true }, enabled = p != null) {
                         Icon(Icons.Default.Delete, "Mandar para a lixeira", tint = Color.White)
                     }
-                    IconButton(onClick = { vm.alterarProcesso(arquivoId, idx) { it.copy(favorito = !it.favorito) } }) {
-                        Icon(if (p.favorito) Icons.Default.Star else Icons.Default.StarBorder, "Favorito", tint = if (p.favorito) Dourado else Color.White)
+                    IconButton(onClick = { vm.alterarProcesso(atual.first, atual.second) { it.copy(favorito = !it.favorito) } }) {
+                        val fav = p?.favorito == true
+                        Icon(if (fav) Icons.Default.Star else Icons.Default.StarBorder, "Favorito", tint = if (fav) Dourado else Color.White)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -120,10 +139,56 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
             )
         },
     ) { pad ->
-        Column(
-            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).imePadding().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        // deslizar para o lado troca de ficha
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxSize().padding(pad),
+            key = { i -> seq.getOrNull(i)?.let { "${it.first}-${it.second}" } ?: "x$i" },
+            beyondViewportPageCount = 1,
+            pageSpacing = 12.dp,
+        ) { pg ->
+            val k = seq.getOrNull(pg) ?: return@HorizontalPager
+            FichaConteudo(vm, k.first, k.second)
+        }
+    }
+    if (confirmarLixeira && p != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmarLixeira = false },
+            title = { Text("Mandar para a lixeira?") },
+            text = { Text("${p.clienteNome} fica na lixeira por 30 dias e pode ser restaurado.") },
+            confirmButton = {
+                Button(onClick = {
+                    confirmarLixeira = false
+                    val resto = seq - atual
+                    vm.sequenciaFichas.remove(atual)
+                    vm.paraLixeira(listOf(atual))
+                    if (resto.isEmpty()) vm.voltar()
+                    else resto[pos.coerceAtMost(resto.lastIndex)].let { vm.pilha[vm.pilha.lastIndex] = Tela.Detalhe(it.first, it.second) }
+                }) { Text("Mandar") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmarLixeira = false }) { Text("Cancelar") } },
+        )
+    }
+}
+
+/** Uma ficha (uma página do deslize). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FichaConteudo(vm: AppVM, arquivoId: Int, idx: Int) {
+    val arq = vm.arquivo(arquivoId) ?: return
+    val p = arq.processos.firstOrNull { it.idx == idx } ?: return
+    val ctx = LocalContext.current
+    var nota by remember(arquivoId, idx) { mutableStateOf(p.nota) }
+    LaunchedEffect(nota) {
+        if (nota != p.nota) {
+            delay(700)
+            vm.alterarProcesso(arquivoId, idx) { it.copy(nota = nota) }
+        }
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
             var n = 0
             // ---- status ----
             Bloco("Situação do cliente", n++) {
@@ -151,8 +216,17 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
             // ---- polo ativo (o cliente) ----
             p.ativo.forEachIndexed { i, parte ->
                 androidx.compose.runtime.CompositionLocalProvider(LocalMsg provides br.com.filtrooab.core.DadosMensagem(processo = p, arquivo = arq)) {
-                    CartaoParte(if (p.ativo.size > 1) "Polo ativo ${i + 1}/${p.ativo.size}" else "Polo ativo", parte, destaque = true, ordem = n++)
+                    CartaoParte(
+                        if (p.ativo.size > 1) "Polo ativo ${i + 1}/${p.ativo.size}" else "Polo ativo", parte, destaque = true, ordem = n++,
+                        desatualizados = p.telefonesDesatualizados.toSet(),
+                        onDesatualizar = { f, sim -> vm.marcarDesatualizado(arquivoId, idx, f, sim) },
+                    )
                 }
+            }
+
+            // ---- telefones colocados à mão ----
+            androidx.compose.runtime.CompositionLocalProvider(LocalMsg provides br.com.filtrooab.core.DadosMensagem(processo = p, arquivo = arq)) {
+                BlocoTelefonesExtras(vm, arquivoId, idx, p, n++)
             }
 
             // ---- processo ----
@@ -197,7 +271,11 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
             // ---- polo passivo ----
             p.passivo.forEachIndexed { i, parte ->
                 androidx.compose.runtime.CompositionLocalProvider(LocalMsg provides br.com.filtrooab.core.DadosMensagem(processo = p, arquivo = arq)) {
-                    CartaoParte(if (p.passivo.size > 1) "Polo passivo ${i + 1}/${p.passivo.size}" else "Polo passivo", parte, destaque = false, ordem = n++)
+                    CartaoParte(
+                        if (p.passivo.size > 1) "Polo passivo ${i + 1}/${p.passivo.size}" else "Polo passivo", parte, destaque = false, ordem = n++,
+                        desatualizados = p.telefonesDesatualizados.toSet(),
+                        onDesatualizar = { f, sim -> vm.marcarDesatualizado(arquivoId, idx, f, sim) },
+                    )
                 }
             }
 
@@ -224,32 +302,115 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
 
             // ---- anotações ----
             Bloco("Anotações (só neste aparelho)", n++) {
-                var nota by remember(arquivoId, idx) { mutableStateOf(p.nota) }
-                LaunchedEffect(nota) {
-                    if (nota != p.nota) {
-                        delay(700)
-                        vm.alterarProcesso(arquivoId, idx) { it.copy(nota = nota) }
-                    }
-                }
                 OutlinedTextField(
                     value = nota, onValueChange = { nota = it },
                     modifier = Modifier.fillMaxWidth().height(130.dp),
                     placeholder = { Text("Ex.: ligou dia 05, pediu retorno sexta…") },
                 )
             }
+
+            // ---- ficha em texto, no formato do TXT ----
+            BlocoCopiarFicha(p.copy(nota = nota), arq, n++)
             Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Números colocados à mão: quando o TXT não tem telefone ou ele está desatualizado. */
+@Composable
+private fun BlocoTelefonesExtras(vm: AppVM, arquivoId: Int, idx: Int, p: br.com.filtrooab.core.Processo, ordem: Int) {
+    val ctx = LocalContext.current
+    var adicionar by remember { mutableStateOf(false) }
+    val nomeCliente = p.ativo.firstOrNull()?.nome
+    Bloco("Telefones adicionados", ordem) {
+        if (p.telefonesExtras.isEmpty()) {
+            Text(
+                "Sem telefone ou número desatualizado? Coloque um número novo aqui. Ele vale para o WhatsApp, a busca e a ficha copiada.",
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        p.telefonesExtras.forEach { t ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotaoWhats(t, ctx, nome = nomeCliente)
+                BotaoLigar(t, ctx)
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { vm.removerTelefoneExtra(arquivoId, idx, t) }) {
+                    Icon(Icons.Default.Close, "Remover número", tint = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        androidx.compose.material3.OutlinedButton(onClick = { adicionar = true }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.AddIcCall, null, Modifier.size(18.dp)); Text("  Adicionar número")
         }
     }
-    if (confirmarLixeira) {
+    if (adicionar) {
+        var texto by remember { mutableStateOf("") }
+        var erro by remember { mutableStateOf<String?>(null) }
+        fun salvar() {
+            erro = vm.adicionarTelefone(arquivoId, idx, texto)
+            if (erro == null) adicionar = false
+        }
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmarLixeira = false },
-            title = { Text("Mandar para a lixeira?") },
-            text = { Text("${p.clienteNome} fica na lixeira por 30 dias e pode ser restaurado.") },
-            confirmButton = {
-                Button(onClick = { confirmarLixeira = false; vm.paraLixeira(listOf(arquivoId to idx)); vm.voltar() }) { Text("Mandar") }
+            onDismissRequest = { adicionar = false },
+            icon = { Icon(Icons.Default.AddIcCall, null) },
+            title = { Text("Adicionar número") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = texto, onValueChange = { texto = it; erro = null },
+                        label = { Text("DDD + número") }, placeholder = { Text("(11) 98888-7777") },
+                        singleLine = true, isError = erro != null,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone,
+                            imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                        ),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { salvar() }),
+                        supportingText = { Text(erro ?: Conv.normalizarTelefone(texto)?.let { "Fica: " + Conv.foneFormatado(it) } ?: " ") },
+                    )
+                }
             },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmarLixeira = false }) { Text("Cancelar") } },
+            confirmButton = { Button(onClick = ::salvar, enabled = texto.isNotBlank()) { Text("Adicionar") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { adicionar = false }) { Text("Cancelar") } },
         )
+    }
+}
+
+/** A ficha inteira em texto, no mesmo formato do TXT, pronta para copiar. */
+@Composable
+private fun BlocoCopiarFicha(p: br.com.filtrooab.core.Processo, arq: br.com.filtrooab.core.ArquivoTxt, ordem: Int) {
+    val ctx = LocalContext.current
+    val texto = remember(p, arq) { br.com.filtrooab.core.FichaTexto.montar(p, arq) }
+    var aberto by remember { mutableStateOf(false) }
+    var copiado by remember { mutableStateOf(false) }
+    LaunchedEffect(copiado) { if (copiado) { delay(1600); copiado = false } }
+    Bloco("Ficha em texto", ordem) {
+        Text(
+            "No mesmo formato do TXT, com telefones adicionados, situação e anotações.",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Surface(
+            onClick = { aberto = !aberto },
+            color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().animateContentSize(),
+        ) {
+            Text(
+                texto, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp,
+                maxLines = if (aberto) Int.MAX_VALUE else 8,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.padding(10.dp),
+            )
+        }
+        Text(
+            if (aberto) "Toque para recolher" else "Toque para ver tudo",
+            fontSize = 11.sp, color = MaterialTheme.colorScheme.primary,
+        )
+        Button(
+            onClick = { copiar(ctx, "Ficha do cliente", texto); copiado = true },
+            modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = if (copiado) Color(0xFF2E7D32) else Marinho),
+        ) {
+            IconeCopiar(copiado, Color.White, 18)
+            Text(if (copiado) "  Ficha copiada!" else "  Copiar ficha")
+        }
     }
 }
 
@@ -277,7 +438,11 @@ private fun Linha(r: String, v: String) {
 }
 
 @Composable
-private fun CartaoParte(titulo: String, parte: Parte, destaque: Boolean, ordem: Int = 0) = Entrada(ordem) {
+private fun CartaoParte(
+    titulo: String, parte: Parte, destaque: Boolean, ordem: Int = 0,
+    desatualizados: Set<String> = emptySet(),
+    onDesatualizar: ((String, Boolean) -> Unit)? = null,
+) = Entrada(ordem) {
     val ctx = LocalContext.current
     val corTitulo = if (destaque) ClienteTexto else MaterialTheme.colorScheme.secondary
     Card(
@@ -315,9 +480,26 @@ private fun CartaoParte(titulo: String, parte: Parte, destaque: Boolean, ordem: 
                 )
                 parte.telefones.forEach { t ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BotaoWhats(t, ctx, nome = parte.nome)
-                        BotaoLigar(t, ctx)
-                        BotaoCopiarIcone("Telefone", Conv.foneFormatado(t), MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (t in desatualizados) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    Conv.foneFormatado(t), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
+                                )
+                                Text("desatualizado", fontSize = 11.sp, color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f))
+                            }
+                            if (onDesatualizar != null) androidx.compose.material3.TextButton(onClick = { onDesatualizar(t, false) }) { Text("Voltar a usar") }
+                        } else {
+                            BotaoWhats(t, ctx, nome = parte.nome)
+                            BotaoLigar(t, ctx)
+                            BotaoCopiarIcone("Telefone", Conv.foneFormatado(t), MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (onDesatualizar != null) {
+                                Spacer(Modifier.weight(1f))
+                                IconButton(onClick = { onDesatualizar(t, true) }, modifier = Modifier.size(40.dp)) {
+                                    Icon(Icons.Default.PhoneDisabled, "Marcar como desatualizado", tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+                                }
+                            }
+                        }
                     }
                 }
             } else if (parte.campos.any { it.chave.contains("TELEF") }) {

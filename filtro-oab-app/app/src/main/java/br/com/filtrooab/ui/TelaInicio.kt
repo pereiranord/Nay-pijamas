@@ -371,7 +371,7 @@ internal fun CartaoArquivo(a: ArquivoTxt, vm: AppVM) {
                     )
                     achados.take(3).forEach { (p, fone) ->
                         Surface(
-                            onClick = { vm.abrir(Tela.Detalhe(a.id, p.idx)) },
+                            onClick = { vm.abrirFicha(achados.map { a.id to it.first.idx }, a.id to p.idx) },
                             color = ClienteFundo, shape = RoundedCornerShape(12.dp),
                         ) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

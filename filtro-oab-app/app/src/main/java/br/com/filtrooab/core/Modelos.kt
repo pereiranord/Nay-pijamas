@@ -83,6 +83,10 @@ data class Processo(
     val statusEm: Long? = null,
     /** Quando foi para a lixeira (null = não está na lixeira). */
     val excluidoEm: Long? = null,
+    /** Números colocados à mão na ficha (só dígitos, com 55). */
+    val telefonesExtras: List<String> = emptyList(),
+    /** Números do TXT marcados como desatualizados (não aparecem como botão nem contam). */
+    val telefonesDesatualizados: List<String> = emptyList(),
 ) {
     @Transient val numero: String = campos.valor("PROCESSO")?.lines()?.first()?.trim().orEmpty()
     @Transient val link: String? = campos.valor("LINK")?.lines()?.first()?.trim()
@@ -93,7 +97,9 @@ data class Processo(
     @Transient val valor: Double? = campos.valor("VALOR", "VALOR DA CAUSA")?.let(Conv::dinheiro)
     @Transient val dataInicio: Long? = campos.valor("DATA INICIO")?.let(Conv::data)
     @Transient val dataUltMov: Long? = campos.valor("DATA ULTIMO MOVIMENTO")?.let(Conv::data)
-    @Transient val telefones: List<String> = (ativo + passivo).flatMap { it.telefones }.distinct()
+    /** Telefones que valem: os do TXT (menos os desatualizados) + os adicionados à mão. */
+    @Transient val telefones: List<String> =
+        ((ativo + passivo).flatMap { it.telefones } + telefonesExtras).distinct() - telefonesDesatualizados.toSet()
     @Transient val clienteNome: String = ativo.mapNotNull { it.nome }.joinToString(", ").ifBlank { "Sem nome" }
     @Transient val renda: Double? = ativo.mapNotNull { it.renda }.maxOrNull()
     /** Renda vazia ou zero conta como "sem renda". */

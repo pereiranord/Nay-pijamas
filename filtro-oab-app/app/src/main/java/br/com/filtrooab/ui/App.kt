@@ -146,7 +146,8 @@ private fun Conteudo(vm: AppVM, importar: () -> Unit) {
                         else -> (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.98f)) togetherWith fadeOut(tween(150))
                     }
                 },
-                contentKey = { it.first },
+                // trocar de ficha (setas/deslize) não refaz a tela inteira
+                contentKey = { if (it.first is Tela.Detalhe) "ficha" else it.first },
                 label = "tela",
             ) { (t, _) ->
                 when (t) {
