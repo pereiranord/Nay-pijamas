@@ -35,7 +35,15 @@ sealed interface Tela {
     /** arquivoId = null -> todos os clientes de todos os TXT */
     data class Lista(val arquivoId: Int?) : Tela
     /** [seq] = ordem das fichas para as setas/deslize, congelada quando a ficha foi aberta. */
-    data class Detalhe(val arquivoId: Int, val idx: Int, val seq: List<Pair<Int, Int>> = emptyList()) : Tela
+    data class Detalhe(
+        val arquivoId: Int, val idx: Int,
+        val seq: List<Pair<Int, Int>> = emptyList(),
+        /** Lista de onde veio, para respeitar o filtro dela (null = não veio de lista filtrada). */
+        val origem: Origem? = null,
+    ) : Tela
+
+    /** arquivoId = null -> lista "Todos". */
+    data class Origem(val arquivoId: Int?)
     data object Lixeira : Tela
     data object Arquivados : Tela
     data object Ajustes : Tela
@@ -126,9 +134,12 @@ class AppVM(app: Application) : AndroidViewModel(app) {
      * Mudar a situação (Já foi, Fechado...) NÃO tira a ficha da sequência,
      * então as setas e o deslize continuam funcionando.
      */
-    fun abrirFicha(sequencia: List<Pair<Int, Int>>, alvo: Pair<Int, Int>) {
-        abrir(Tela.Detalhe(alvo.first, alvo.second, if (alvo in sequencia) sequencia else listOf(alvo)))
+    fun abrirFicha(sequencia: List<Pair<Int, Int>>, alvo: Pair<Int, Int>, origem: Tela.Origem? = null) {
+        abrir(Tela.Detalhe(alvo.first, alvo.second, if (alvo in sequencia) sequencia else listOf(alvo), origem))
     }
+
+    /** Filtro que vale para a ficha: o da lista de onde ela foi aberta. */
+    fun filtroDaFicha(t: Tela.Detalhe): Filtro? = t.origem?.let { filtro(it.arquivoId) }
 
     /** Sequência usada na ficha: a congelada (sem as que foram para a lixeira), ou os clientes do TXT. */
     fun sequenciaPara(t: Tela.Detalhe): List<Pair<Int, Int>> {
@@ -139,10 +150,13 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- mesma pessoa (CPF) em vários processos ----------
-    /** CPF -> todos os processos dessa pessoa, em todos os TXTs (fora da lixeira). */
+    /**
+     * CPF -> processos dessa pessoa nos TXTs ATIVOS.
+     * Fica de fora: processo na lixeira, TXT na lixeira e TXT arquivado.
+     */
     private val indiceCpf: Map<String, List<Item>> by androidx.compose.runtime.derivedStateOf {
         val m = HashMap<String, MutableList<Item>>()
-        arquivos.filter { it.excluidoEm == null }.forEach { a ->
+        ativos().forEach { a ->
             a.clientes.forEach { p -> p.cpfsCliente.forEach { c -> m.getOrPut(c) { mutableListOf() } += Item(a.id, p) } }
         }
         m
@@ -152,6 +166,22 @@ class AppVM(app: Application) : AndroidViewModel(app) {
      * Todos os processos da(s) pessoa(s) desta ficha (pelo CPF), começando por ela.
      * O mesmo número de processo em dois TXTs conta uma vez só.
      */
+    /** Processos da pessoa divididos pelo filtro da lista de onde veio. */
+    data class ProcessosCliente(
+        /** A ficha atual (sempre a primeira) + os que passam no filtro. Esses vão no {processos}. */
+        val dentro: List<Item>,
+        /** Os que existem, mas não passam no filtro atual (aparecem recolhidos, não vão na mensagem). */
+        val fora: List<Item>,
+    )
+
+    fun processosDoCliente(arquivoId: Int, p: Processo, filtro: Filtro?): ProcessosCliente {
+        val todos = processosDoCliente(arquivoId, p)
+        if (filtro == null || filtro.vazio) return ProcessosCliente(todos, emptyList())
+        val passam = br.com.filtrooab.core.Filtragem.correspondem(todos.drop(1), filtro).map { it.arquivoId to it.p.idx }.toSet()
+        val (d, f) = todos.drop(1).partition { (it.arquivoId to it.p.idx) in passam }
+        return ProcessosCliente(listOf(todos.first()) + d, f)
+    }
+
     fun processosDoCliente(arquivoId: Int, p: Processo): List<Item> {
         if (p.cpfsCliente.isEmpty()) return listOf(Item(arquivoId, p))
         val outros = p.cpfsCliente.flatMap { indiceCpf[it].orEmpty() }

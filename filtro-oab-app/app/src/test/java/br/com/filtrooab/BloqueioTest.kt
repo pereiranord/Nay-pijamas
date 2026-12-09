@@ -165,6 +165,73 @@ class MesmoCpfTest {
         )
     }
 
+    /** TXT 1 só com a Maria, TXT 2 só com o João — mesmo CPF. */
+    private fun vm2(): AppVM {
+        val vm = AppVM(ApplicationProvider.getApplicationContext())
+        val base = javaClass.classLoader!!.getResource("exemplo_ficticio.txt")!!.readText()
+            .replace("000.000.000-00", cpf).replace("111.111.111-11", cpf)
+        val r = br.com.filtrooab.core.TxtParser.parse(base)
+        vm.arquivos.clear()
+        vm.arquivos += br.com.filtrooab.core.ArquivoTxt(1, "a.txt", importadoEm = 0, cabecalho = r.cabecalho, processos = listOf(r.processos[0]), salvo = false)
+        vm.arquivos += br.com.filtrooab.core.ArquivoTxt(2, "b.txt", importadoEm = 1, cabecalho = r.cabecalho, processos = listOf(r.processos[1].copy(idx = 0)), salvo = false)
+        return vm
+    }
+
+    private fun AppVM.qtdDaMaria() = processosDoCliente(1, arquivo(1)!!.processos[0]).size
+
+    @Test fun arquivadoNaoEntra() {
+        val vm = vm2()
+        assertEquals(2, vm.qtdDaMaria())
+        vm.arquivar(2, true)
+        assertEquals("TXT arquivado não entra", 1, vm.qtdDaMaria())
+        vm.arquivar(2, false)
+        assertEquals(2, vm.qtdDaMaria())
+    }
+
+    @Test fun lixeiraNaoEntra() {
+        val vm = vm2()
+        vm.paraLixeira(listOf(2 to 0))
+        assertEquals("processo na lixeira não entra", 1, vm.qtdDaMaria())
+        vm.restaurarClientes(listOf(2 to 0))
+        assertEquals(2, vm.qtdDaMaria())
+        vm.excluir(2)
+        assertEquals("TXT inteiro na lixeira não entra", 1, vm.qtdDaMaria())
+    }
+
+    @Test fun respeitaOFiltroDaLista() {
+        val vm = vm2()
+        val maria = vm.arquivo(1)!!.processos[0]
+        val joao = vm.arquivo(2)!!.processos[0]
+        // filtro "valor até R$ 100 mil": o processo do João (R$ 1,25 mi) fica fora
+        val f = br.com.filtrooab.core.Filtro(valorMax = 100_000.0)
+        val g = vm.processosDoCliente(1, maria, f)
+        assertEquals(listOf(maria.numero), g.dentro.map { it.p.numero })
+        assertEquals(listOf(joao.numero), g.fora.map { it.p.numero })
+        // a mensagem só leva os de dentro
+        val msg = br.com.filtrooab.core.MensagemPronta.montar("{processos}", br.com.filtrooab.core.DadosMensagem(processo = maria, processosCliente = g.dentro.map { it.p }))
+        assertFalse(msg.contains(joao.numero))
+        // filtro de situação: "Não foi"; João marcado "Já foi" fica fora
+        vm.marcar(listOf(2 to 0), br.com.filtrooab.core.Status.CONTATADO)
+        val g2 = vm.processosDoCliente(1, maria, br.com.filtrooab.core.Filtro(status = setOf(br.com.filtrooab.core.Status.PENDENTE)))
+        assertEquals(1, g2.dentro.size); assertEquals(1, g2.fora.size)
+        // sem filtro: todos os ativos
+        assertEquals(2, vm.processosDoCliente(1, maria, br.com.filtrooab.core.Filtro()).dentro.size)
+        // a própria ficha está sempre lá, mesmo se não passar no filtro
+        val g3 = vm.processosDoCliente(2, vm.arquivo(2)!!.processos[0], f)
+        assertEquals(joao.numero, g3.dentro.first().p.numero)
+    }
+
+    @Test fun juntarCpfNaLista() {
+        val vm = vm2()
+        val f = br.com.filtrooab.core.Filtro(juntarCpf = true)
+        vm.setFiltro(null, f)
+        val todos = br.com.filtrooab.core.Filtragem.aplicar(vm.itens(null), vm.filtro(null))
+        assertEquals(2, todos.size)
+        assertEquals("uma ficha por CPF", 1, todos.distinctBy { it.p.cpfsCliente.firstOrNull() }.size)
+        vm.arquivar(2, true)
+        assertEquals("arquivado some da lista Todos", 1, br.com.filtrooab.core.Filtragem.aplicar(vm.itens(null), vm.filtro(null)).size)
+    }
+
     @Test fun cpfMascaradoNaoJunta() {
         assertEquals(null, br.com.filtrooab.core.Cpf.chave("***.***.***-**"))
         assertEquals(null, br.com.filtrooab.core.Cpf.chave("000.000.000-00"))

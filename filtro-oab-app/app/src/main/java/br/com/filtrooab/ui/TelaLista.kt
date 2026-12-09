@@ -239,7 +239,8 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
             }
             items(lista, key = { "${it.arquivoId}-${it.p.idx}" }) { item ->
                 val chave = item.arquivoId to item.p.idx
-                val doCliente = vm.processosDoCliente(item.arquivoId, item.p)
+                // só os processos que passam no filtro desta lista (lixeira e arquivados nunca entram)
+                val doCliente = vm.processosDoCliente(item.arquivoId, item.p, f).dentro
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalMsg provides br.com.filtrooab.core.DadosMensagem(
                         processo = item.p, arquivo = vm.arquivo(item.arquivoId), processosCliente = doCliente.map { it.p },
@@ -255,7 +256,7 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
                     emSelecao = selecao.isNotEmpty(),
                     onClick = {
                         if (selecao.isNotEmpty()) { if (chave in selecao) selecao.remove(chave) else selecao.add(chave) }
-                        else vm.abrirFicha(lista.map { it.arquivoId to it.p.idx }, chave)
+                        else vm.abrirFicha(lista.map { it.arquivoId to it.p.idx }, chave, Tela.Origem(arquivoId))
                     },
                     onLongClick = { if (chave in selecao) selecao.remove(chave) else selecao.add(chave) },
                     onFavorito = { vm.alterarProcesso(item.arquivoId, item.p.idx) { it.copy(favorito = !it.favorito) } },

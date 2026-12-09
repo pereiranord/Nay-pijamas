@@ -152,7 +152,7 @@ fun TelaDetalhe(vm: AppVM, t: Tela.Detalhe) {
             pageSpacing = 12.dp,
         ) { pg ->
             val k = seq.getOrNull(pg) ?: return@HorizontalPager
-            FichaConteudo(vm, k.first, k.second)
+            FichaConteudo(vm, k.first, k.second, vm.filtroDaFicha(t))
         }
     }
     if (confirmarLixeira && p != null) {
@@ -177,11 +177,12 @@ fun TelaDetalhe(vm: AppVM, t: Tela.Detalhe) {
 /** Uma ficha (uma página do deslize). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FichaConteudo(vm: AppVM, arquivoId: Int, idx: Int) {
+private fun FichaConteudo(vm: AppVM, arquivoId: Int, idx: Int, filtro: br.com.filtrooab.core.Filtro?) {
     val arq = vm.arquivo(arquivoId) ?: return
     val p = arq.processos.firstOrNull { it.idx == idx } ?: return
     val ctx = LocalContext.current
-    val doCliente = vm.processosDoCliente(arquivoId, p)
+    val grupo = vm.processosDoCliente(arquivoId, p, filtro)
+    val doCliente = grupo.dentro
     var nota by remember(arquivoId, idx) { mutableStateOf(p.nota) }
     LaunchedEffect(nota) {
         if (nota != p.nota) {
@@ -229,7 +230,7 @@ private fun FichaConteudo(vm: AppVM, arquivoId: Int, idx: Int) {
             }
 
             // ---- mesma pessoa (CPF) com outros processos ----
-            if (doCliente.size > 1) BlocoProcessosCliente(vm, doCliente, n++)
+            if (doCliente.size > 1 || grupo.fora.isNotEmpty()) BlocoProcessosCliente(vm, grupo, filtro, n++)
 
             // ---- telefones colocados à mão ----
             androidx.compose.runtime.CompositionLocalProvider(LocalMsg provides br.com.filtrooab.core.DadosMensagem(processo = p, arquivo = arq, processosCliente = doCliente.map { it.p })) {
@@ -324,7 +325,9 @@ private fun FichaConteudo(vm: AppVM, arquivoId: Int, idx: Int) {
 
 /** Todos os processos da mesma pessoa (pelo CPF), em qualquer TXT. */
 @Composable
-private fun BlocoProcessosCliente(vm: AppVM, itens: List<br.com.filtrooab.core.Item>, ordem: Int) {
+private fun BlocoProcessosCliente(vm: AppVM, grupo: AppVM.ProcessosCliente, filtro: br.com.filtrooab.core.Filtro?, ordem: Int) {
+    val itens = grupo.dentro
+    var verFora by remember { mutableStateOf(false) }
     val atual = itens.first()
     val cpf = atual.p.cpfsCliente.firstOrNull()?.let { br.com.filtrooab.core.Cpf.formatado(it) }.orEmpty()
     val total = itens.mapNotNull { it.p.valor }.sum()
@@ -342,12 +345,21 @@ private fun BlocoProcessosCliente(vm: AppVM, itens: List<br.com.filtrooab.core.I
                         fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8C6A3F), letterSpacing = 1.sp,
                     )
                 }
-                Text("Mesmo CPF $cpf · total ${Conv.reais(total)}", fontSize = 12.sp, color = Color(0xFF5A4424))
+                Text(
+                    "Mesmo CPF $cpf · total ${Conv.reais(total)}" + if (filtro != null && !filtro.vazio) " · respeitando o filtro" else "",
+                    fontSize = 12.sp, color = Color(0xFF5A4424),
+                )
+                Text("Lixeira e TXTs arquivados não entram.", fontSize = 11.sp, color = Color(0xFF5A4424).copy(alpha = 0.7f))
                 itens.forEachIndexed { i, it ->
                     val esta = i == 0
                     val txt = vm.arquivo(it.arquivoId)
                     Surface(
-                        onClick = { if (!esta) vm.abrirFicha(itens.map { x -> x.arquivoId to x.p.idx }, it.arquivoId to it.p.idx) },
+                        onClick = {
+                            if (!esta) vm.abrirFicha(
+                                (itens + grupo.fora).map { x -> x.arquivoId to x.p.idx }, it.arquivoId to it.p.idx,
+                                (vm.telaAtual as? Tela.Detalhe)?.origem,
+                            )
+                        },
                         enabled = !esta,
                         color = if (esta) Dourado.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerLowest,
                         shape = RoundedCornerShape(12.dp),
@@ -369,7 +381,43 @@ private fun BlocoProcessosCliente(vm: AppVM, itens: List<br.com.filtrooab.core.I
                         }
                     }
                 }
-                androidx.compose.material3.TextButton(onClick = { confirmar = true }) {
+                if (grupo.fora.isNotEmpty()) {
+                    androidx.compose.material3.TextButton(onClick = { verFora = !verFora }) {
+                        Text(
+                            (if (verFora) "Esconder " else "Ver ") + "${grupo.fora.size} fora do filtro atual",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp,
+                        )
+                    }
+                    androidx.compose.animation.AnimatedVisibility(verFora) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            grupo.fora.forEach { it ->
+                                Surface(
+                                    onClick = {
+                                        vm.abrirFicha(
+                                            (itens + grupo.fora).map { x -> x.arquivoId to x.p.idx }, it.arquivoId to it.p.idx,
+                                            (vm.telaAtual as? Tela.Detalhe)?.origem,
+                                        )
+                                    },
+                                    color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("Fora do filtro · não vai na mensagem", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(it.p.numero.ifBlank { "sem número" }, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(
+                                                Conv.reais(it.p.valor) + "  ·  " + (vm.arquivo(it.arquivoId)?.codigo ?: "") + "  ·  " + it.p.status.rotulo,
+                                                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        Icon(Icons.Default.ChevronRight, "Abrir", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (itens.size > 1) androidx.compose.material3.TextButton(onClick = { confirmar = true }) {
                     Text("Marcar todos como \"${atual.p.status.rotulo}\"", color = Color(0xFF8C6A3F))
                 }
             }
