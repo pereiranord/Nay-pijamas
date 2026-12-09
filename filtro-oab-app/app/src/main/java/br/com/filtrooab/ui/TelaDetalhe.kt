@@ -1,5 +1,7 @@
 package br.com.filtrooab.ui
 
+import androidx.compose.material.icons.filled.FolderCopy
+
 import androidx.compose.material.icons.filled.Close
 
 import androidx.compose.material.icons.filled.PhoneDisabled
@@ -86,9 +88,11 @@ import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
+fun TelaDetalhe(vm: AppVM, t: Tela.Detalhe) {
+    val arquivoId = t.arquivoId
+    val idx = t.idx
     // Ordem fixa das fichas (congelada ao abrir): mudar a situação não tira a ficha das setas.
-    val seq = vm.sequenciaPara(arquivoId, idx)
+    val seq = vm.sequenciaPara(t)
     if (seq.isEmpty()) { LaunchedEffect(Unit) { vm.voltar() }; return }
     val escopo = rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = seq.indexOf(arquivoId to idx).coerceAtLeast(0)) { seq.size }
@@ -100,9 +104,9 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
 
     // a pilha acompanha a ficha que está na tela (para voltar e reabrir no lugar certo)
     LaunchedEffect(atual) {
-        val t = vm.pilha.lastOrNull()
-        if (t is Tela.Detalhe && (t.arquivoId != atual.first || t.idx != atual.second)) {
-            vm.pilha[vm.pilha.lastIndex] = Tela.Detalhe(atual.first, atual.second)
+        val ult = vm.pilha.lastOrNull()
+        if (ult is Tela.Detalhe && (ult.arquivoId != atual.first || ult.idx != atual.second)) {
+            vm.pilha[vm.pilha.lastIndex] = ult.copy(arquivoId = atual.first, idx = atual.second)
         }
     }
     fun ir(d: Int) { escopo.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, seq.lastIndex)) } }
@@ -160,10 +164,9 @@ fun TelaDetalhe(vm: AppVM, arquivoId: Int, idx: Int) {
                 Button(onClick = {
                     confirmarLixeira = false
                     val resto = seq - atual
-                    vm.sequenciaFichas.remove(atual)
                     vm.paraLixeira(listOf(atual))
                     if (resto.isEmpty()) vm.voltar()
-                    else resto[pos.coerceAtMost(resto.lastIndex)].let { vm.pilha[vm.pilha.lastIndex] = Tela.Detalhe(it.first, it.second) }
+                    else resto[pos.coerceAtMost(resto.lastIndex)].let { vm.pilha[vm.pilha.lastIndex] = Tela.Detalhe(it.first, it.second, resto) }
                 }) { Text("Mandar") }
             },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmarLixeira = false }) { Text("Cancelar") } },
@@ -178,6 +181,7 @@ private fun FichaConteudo(vm: AppVM, arquivoId: Int, idx: Int) {
     val arq = vm.arquivo(arquivoId) ?: return
     val p = arq.processos.firstOrNull { it.idx == idx } ?: return
     val ctx = LocalContext.current
+    val doCliente = vm.processosDoCliente(arquivoId, p)
     var nota by remember(arquivoId, idx) { mutableStateOf(p.nota) }
     LaunchedEffect(nota) {
         if (nota != p.nota) {
@@ -215,7 +219,7 @@ private fun FichaConteudo(vm: AppVM, arquivoId: Int, idx: Int) {
 
             // ---- polo ativo (o cliente) ----
             p.ativo.forEachIndexed { i, parte ->
-                androidx.compose.runtime.CompositionLocalProvider(LocalMsg provides br.com.filtrooab.core.DadosMensagem(processo = p, arquivo = arq)) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalMsg provides br.com.filtrooab.core.DadosMensagem(processo = p, arquivo = arq, processosCliente = doCliente.map { it.p })) {
                     CartaoParte(
                         if (p.ativo.size > 1) "Polo ativo ${i + 1}/${p.ativo.size}" else "Polo ativo", parte, destaque = true, ordem = n++,
                         desatualizados = p.telefonesDesatualizados.toSet(),
@@ -224,8 +228,11 @@ private fun FichaConteudo(vm: AppVM, arquivoId: Int, idx: Int) {
                 }
             }
 
+            // ---- mesma pessoa (CPF) com outros processos ----
+            if (doCliente.size > 1) BlocoProcessosCliente(vm, doCliente, n++)
+
             // ---- telefones colocados à mão ----
-            androidx.compose.runtime.CompositionLocalProvider(LocalMsg provides br.com.filtrooab.core.DadosMensagem(processo = p, arquivo = arq)) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalMsg provides br.com.filtrooab.core.DadosMensagem(processo = p, arquivo = arq, processosCliente = doCliente.map { it.p })) {
                 BlocoTelefonesExtras(vm, arquivoId, idx, p, n++)
             }
 
@@ -270,7 +277,7 @@ private fun FichaConteudo(vm: AppVM, arquivoId: Int, idx: Int) {
 
             // ---- polo passivo ----
             p.passivo.forEachIndexed { i, parte ->
-                androidx.compose.runtime.CompositionLocalProvider(LocalMsg provides br.com.filtrooab.core.DadosMensagem(processo = p, arquivo = arq)) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalMsg provides br.com.filtrooab.core.DadosMensagem(processo = p, arquivo = arq, processosCliente = doCliente.map { it.p })) {
                     CartaoParte(
                         if (p.passivo.size > 1) "Polo passivo ${i + 1}/${p.passivo.size}" else "Polo passivo", parte, destaque = false, ordem = n++,
                         desatualizados = p.telefonesDesatualizados.toSet(),
@@ -312,6 +319,72 @@ private fun FichaConteudo(vm: AppVM, arquivoId: Int, idx: Int) {
             // ---- ficha em texto, no formato do TXT ----
             BlocoCopiarFicha(p.copy(nota = nota), arq, n++)
             Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Todos os processos da mesma pessoa (pelo CPF), em qualquer TXT. */
+@Composable
+private fun BlocoProcessosCliente(vm: AppVM, itens: List<br.com.filtrooab.core.Item>, ordem: Int) {
+    val atual = itens.first()
+    val cpf = atual.p.cpfsCliente.firstOrNull()?.let { br.com.filtrooab.core.Cpf.formatado(it) }.orEmpty()
+    val total = itens.mapNotNull { it.p.valor }.sum()
+    var confirmar by remember { mutableStateOf(false) }
+    Entrada(ordem) {
+        Surface(
+            color = Color(0xFFFFF6E5), shape = RoundedCornerShape(18.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Dourado.copy(alpha = 0.6f)),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.FolderCopy, null, Modifier.size(16.dp), tint = Color(0xFF8C6A3F))
+                    Text(
+                        "  ${itens.size} PROCESSOS DESTE CLIENTE",
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8C6A3F), letterSpacing = 1.sp,
+                    )
+                }
+                Text("Mesmo CPF $cpf · total ${Conv.reais(total)}", fontSize = 12.sp, color = Color(0xFF5A4424))
+                itens.forEachIndexed { i, it ->
+                    val esta = i == 0
+                    val txt = vm.arquivo(it.arquivoId)
+                    Surface(
+                        onClick = { if (!esta) vm.abrirFicha(itens.map { x -> x.arquivoId to x.p.idx }, it.arquivoId to it.p.idx) },
+                        enabled = !esta,
+                        color = if (esta) Dourado.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerLowest,
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    (if (i == 0) "Processo" else "Processo ${br.com.filtrooab.core.MensagemPronta.romano(i + 1)}") +
+                                        if (esta) " · esta ficha" else "",
+                                    fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8C6A3F),
+                                )
+                                Text(it.p.numero.ifBlank { "sem número" }, fontFamily = FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    Conv.reais(it.p.valor) + "  ·  " + (txt?.codigo ?: "") + "  ·  " + it.p.status.rotulo,
+                                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (!esta) Icon(Icons.Default.ChevronRight, "Abrir", tint = Color(0xFF8C6A3F))
+                        }
+                    }
+                }
+                androidx.compose.material3.TextButton(onClick = { confirmar = true }) {
+                    Text("Marcar todos como \"${atual.p.status.rotulo}\"", color = Color(0xFF8C6A3F))
+                }
+            }
+        }
+    }
+    if (confirmar) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmar = false },
+            title = { Text("Marcar os ${itens.size} processos?") },
+            text = { Text("Todos os processos deste CPF ficam como \"${atual.p.status.rotulo}\".") },
+            confirmButton = {
+                Button(onClick = { vm.marcar(itens.map { it.arquivoId to it.p.idx }, atual.p.status); confirmar = false }) { Text("Marcar") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmar = false }) { Text("Cancelar") } },
+        )
     }
 }
 

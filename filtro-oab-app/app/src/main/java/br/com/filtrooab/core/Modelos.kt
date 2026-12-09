@@ -69,6 +69,24 @@ data class Parte(val campos: List<Campo>, val telefones: List<String> = emptyLis
     @Transient val advogados: List<String> = campos.valores("ADVOGADO", "ADVOGADOS")
     /** Advogados separados, cada um com nome, CPF e OAB. */
     @Transient val advogadosDet: List<Advogado> = Advogados.ler(advogados)
+    /** CPF/CNPJ só com dígitos, se for um documento completo (identifica a pessoa entre TXTs). */
+    @Transient val cpfChave: String? = Cpf.chave(doc)
+}
+
+object Cpf {
+    /** 11 (CPF) ou 14 (CNPJ) dígitos e não mascarado nem repetido (000..., 111...). */
+    fun chave(doc: String?): String? {
+        val d = doc?.filter { it.isDigit() } ?: return null
+        if (d.length != 11 && d.length != 14) return null
+        if (d.all { it == d[0] }) return null
+        return d
+    }
+
+    fun formatado(d: String): String = when (d.length) {
+        11 -> "${d.substring(0, 3)}.${d.substring(3, 6)}.${d.substring(6, 9)}-${d.substring(9)}"
+        14 -> "${d.substring(0, 2)}.${d.substring(2, 5)}.${d.substring(5, 8)}/${d.substring(8, 12)}-${d.substring(12)}"
+        else -> d
+    }
 }
 
 @Serializable
@@ -105,6 +123,8 @@ data class Processo(
     /** Renda vazia ou zero conta como "sem renda". */
     @Transient val temRenda: Boolean = (renda ?: 0.0) > 0.0
     @Transient val idade: Int? = ativo.firstNotNullOfOrNull { it.idade }
+    /** CPFs (completos) das pessoas do polo ativo: junta processos da mesma pessoa. */
+    @Transient val cpfsCliente: List<String> = ativo.mapNotNull { it.cpfChave }.distinct()
     /** Advogados do cliente (polo ativo). */
     @Transient val advogadosCliente: List<Advogado> = ativo.flatMap { it.advogadosDet }.distinctBy { it.chave }
     @Transient val textoBusca: String = Conv.busca(

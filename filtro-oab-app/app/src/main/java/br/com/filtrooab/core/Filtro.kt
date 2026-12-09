@@ -73,6 +73,8 @@ data class Filtro(
     val regras: List<Regra> = emptyList(),
     val ordens: List<Ordem> = emptyList(),
     val modoOrdem: ModoOrdem = ModoOrdem.EQUILIBRIO,
+    /** Mostra uma ficha só por pessoa (mesmo CPF), com os outros processos dentro dela. */
+    val juntarCpf: Boolean = false,
 ) {
     /** Quantos filtros avançados estão ligados (para o selo do botão). */
     val quantos: Int
@@ -87,7 +89,7 @@ data class Filtro(
             comAdvogado != Tri.TANTO_FAZ, advogados.isNotEmpty(),
         ).count { it } + regras.size
 
-    val vazio get() = this.copy(ordens = emptyList(), modoOrdem = ModoOrdem.EQUILIBRIO) == Filtro()
+    val vazio get() = this.copy(ordens = emptyList(), modoOrdem = ModoOrdem.EQUILIBRIO, juntarCpf = false) == Filtro()
 
     /** Liga/desliga um critério. Ligar "Maior valor" desliga "Menor valor" (mesmo grupo). */
     fun alternarOrdem(o: Ordem): Filtro =

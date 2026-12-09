@@ -34,7 +34,8 @@ sealed interface Tela {
     data object Inicio : Tela
     /** arquivoId = null -> todos os clientes de todos os TXT */
     data class Lista(val arquivoId: Int?) : Tela
-    data class Detalhe(val arquivoId: Int, val idx: Int) : Tela
+    /** [seq] = ordem das fichas para as setas/deslize, congelada quando a ficha foi aberta. */
+    data class Detalhe(val arquivoId: Int, val idx: Int, val seq: List<Pair<Int, Int>> = emptyList()) : Tela
     data object Lixeira : Tela
     data object Arquivados : Tela
     data object Ajustes : Tela
@@ -121,24 +122,45 @@ class AppVM(app: Application) : AndroidViewModel(app) {
 
     // ---------- fichas: sequência das setas / deslize ----------
     /**
-     * Ordem das fichas "congelada" quando a ficha é aberta a partir de uma lista.
+     * Abre uma ficha guardando a ordem da lista de onde veio.
      * Mudar a situação (Já foi, Fechado...) NÃO tira a ficha da sequência,
      * então as setas e o deslize continuam funcionando.
      */
-    val sequenciaFichas = mutableStateListOf<Pair<Int, Int>>()
-
     fun abrirFicha(sequencia: List<Pair<Int, Int>>, alvo: Pair<Int, Int>) {
-        sequenciaFichas.clear()
-        sequenciaFichas.addAll(if (alvo in sequencia) sequencia else listOf(alvo))
-        abrir(Tela.Detalhe(alvo.first, alvo.second))
+        abrir(Tela.Detalhe(alvo.first, alvo.second, if (alvo in sequencia) sequencia else listOf(alvo)))
     }
 
-    /** Sequência usada na ficha: a congelada, ou os clientes do TXT. */
-    fun sequenciaPara(arquivoId: Int, idx: Int): List<Pair<Int, Int>> {
+    /** Sequência usada na ficha: a congelada (sem as que foram para a lixeira), ou os clientes do TXT. */
+    fun sequenciaPara(t: Tela.Detalhe): List<Pair<Int, Int>> {
         val existe = { k: Pair<Int, Int> -> arquivo(k.first)?.processos?.any { it.idx == k.second && it.excluidoEm == null } == true }
-        val seq = sequenciaFichas.filter(existe)
-        if ((arquivoId to idx) in seq) return seq
-        return arquivo(arquivoId)?.clientes?.map { arquivoId to it.idx }.orEmpty()
+        val seq = t.seq.filter(existe)
+        if ((t.arquivoId to t.idx) in seq) return seq
+        return arquivo(t.arquivoId)?.clientes?.map { t.arquivoId to it.idx }.orEmpty()
+    }
+
+    // ---------- mesma pessoa (CPF) em vários processos ----------
+    /** CPF -> todos os processos dessa pessoa, em todos os TXTs (fora da lixeira). */
+    private val indiceCpf: Map<String, List<Item>> by androidx.compose.runtime.derivedStateOf {
+        val m = HashMap<String, MutableList<Item>>()
+        arquivos.filter { it.excluidoEm == null }.forEach { a ->
+            a.clientes.forEach { p -> p.cpfsCliente.forEach { c -> m.getOrPut(c) { mutableListOf() } += Item(a.id, p) } }
+        }
+        m
+    }
+
+    /**
+     * Todos os processos da(s) pessoa(s) desta ficha (pelo CPF), começando por ela.
+     * O mesmo número de processo em dois TXTs conta uma vez só.
+     */
+    fun processosDoCliente(arquivoId: Int, p: Processo): List<Item> {
+        if (p.cpfsCliente.isEmpty()) return listOf(Item(arquivoId, p))
+        val outros = p.cpfsCliente.flatMap { indiceCpf[it].orEmpty() }
+            .filter { !(it.arquivoId == arquivoId && it.p.idx == p.idx) }
+            .distinctBy { it.arquivoId to it.p.idx }
+            .distinctBy { it.p.numero.ifBlank { "${it.arquivoId}-${it.p.idx}" } }
+            .filter { it.p.numero.isBlank() || it.p.numero != p.numero }
+            .sortedByDescending { it.p.valor ?: 0.0 }
+        return listOf(Item(arquivoId, p)) + outros
     }
 
     // ---------- telefones da ficha ----------

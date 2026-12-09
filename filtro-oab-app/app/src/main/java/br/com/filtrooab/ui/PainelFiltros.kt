@@ -402,6 +402,15 @@ fun CamposFiltro(
     LinhaTri("Tem renda", f.comRenda) { onMudar(f.copy(comRenda = it)) }
     LinhaTri("Tem idade", f.comIdade) { onMudar(f.copy(comIdade = it)) }
     LinhaTri("Tem advogado", f.comAdvogado) { onMudar(f.copy(comAdvogado = it)) }
+    if (mostrarOrdem) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Juntar fichas do mesmo CPF", fontWeight = FontWeight.SemiBold)
+                Text("Uma ficha por pessoa; os outros processos aparecem dentro dela", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.Switch(checked = f.juntarCpf, onCheckedChange = { onMudar(f.copy(juntarCpf = it)) })
+        }
+    }
 
     if (advogados.isNotEmpty()) {
         Secao("Advogado do cliente")

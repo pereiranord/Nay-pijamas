@@ -73,6 +73,6 @@ class FichaTextoTest {
         assertEquals(Conv.dataTexto(p.dataUltMov), MensagemPronta.montar("{ultimadata}", d))
         assertEquals(p.link, MensagemPronta.montar("{link}", d))
         assertEquals("Dra. Exemplo Ficticia, Dr. Teste Ficticio", MensagemPronta.montar("{advcliente}", d))
-        assertEquals(22, MensagemPronta.CODIGOS.size)
+        assertEquals(25, MensagemPronta.CODIGOS.size)
     }
 }

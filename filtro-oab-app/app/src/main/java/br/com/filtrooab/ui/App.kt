@@ -147,13 +147,13 @@ private fun Conteudo(vm: AppVM, importar: () -> Unit) {
                     }
                 },
                 // trocar de ficha (setas/deslize) não refaz a tela inteira
-                contentKey = { if (it.first is Tela.Detalhe) "ficha" else it.first },
+                contentKey = { if (it.first is Tela.Detalhe) "ficha-${it.second}" else it.first },
                 label = "tela",
             ) { (t, _) ->
                 when (t) {
                     Tela.Inicio -> TelaInicio(vm, importar)
                     is Tela.Lista -> TelaLista(vm, t.arquivoId)
-                    is Tela.Detalhe -> TelaDetalhe(vm, t.arquivoId, t.idx)
+                    is Tela.Detalhe -> TelaDetalhe(vm, t)
                     Tela.Lixeira -> TelaLixeira(vm)
                     Tela.Arquivados -> TelaArquivados(vm)
                     Tela.Ajustes -> TelaAjustes(vm)

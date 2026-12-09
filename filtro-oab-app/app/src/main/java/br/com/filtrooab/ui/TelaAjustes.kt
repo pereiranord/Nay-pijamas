@@ -316,6 +316,7 @@ private fun Escolha(atual: String, opcoes: List<String>, onEscolher: (Int) -> Un
 
 /** Rótulo curto de cada código, para os botões de inserir. */
 private val ROTULO_CODIGO = mapOf(
+    "processos" to "Processos múltiplos", "qtdprocessos" to "Qtd. de processos", "valortotal" to "Valor total",
     "primeiro" to "Primeiro nome", "nome" to "Nome completo", "valor" to "Valor da causa",
     "processo" to "Nº do processo", "advogado" to "Advogado(a)", "oab" to "OAB",
     "tribunal" to "Tribunal", "classe" to "Classe", "assunto" to "Assunto",
@@ -351,7 +352,11 @@ private val EXEMPLO_MSG: br.com.filtrooab.core.DadosMensagem by lazy {
         id = 0, nomeArquivo = "exemplo.txt", advogadoInformado = "Dra. Ana Exemplo", importadoEm = 0,
         cabecalho = listOf(c("OAB", "000000/SP")), processos = emptyList(),
     )
-    br.com.filtrooab.core.DadosMensagem(nome = "MARIA DA SILVA SOUZA", processo = proc, arquivo = arq, fone = "5511988887777")
+    val proc2 = proc.copy(idx = 1, campos = listOf(c("PROCESSO", "7654321-00.2023.8.26.0050"), c("VALOR", "R$ 32.400,00")))
+    br.com.filtrooab.core.DadosMensagem(
+        nome = "MARIA DA SILVA SOUZA", processo = proc, arquivo = arq, fone = "5511988887777",
+        processosCliente = listOf(proc, proc2),
+    )
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -371,7 +376,8 @@ private fun CampoMensagem(inicial: String, onMudar: (String) -> Unit) {
         minLines = 3, modifier = Modifier.fillMaxWidth(),
     )
     Text(
-        "Toque num código para colocar onde está o cursor. Ao abrir o WhatsApp, ele vira o dado do cliente.",
+        "Toque num código para colocar onde está o cursor. Ao abrir o WhatsApp, ele vira o dado do cliente. " +
+            "{processos} lista todos os processos do mesmo CPF (número e valor).",
         fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
     )
     androidx.compose.foundation.layout.FlowRow(
@@ -392,14 +398,17 @@ private fun CampoMensagem(inicial: String, onMudar: (String) -> Unit) {
                     val cursor = (antes + pre + ins).length
                     mudar(androidx.compose.ui.text.input.TextFieldValue(novo, androidx.compose.ui.text.TextRange(cursor)))
                 },
-                shape = RoundedCornerShape(50), color = ClienteFundo, interactionSource = fonte,
+                shape = RoundedCornerShape(50), color = if (codigo == "processos") Color(0xFFFFF0D6) else ClienteFundo, interactionSource = fonte,
+                border = if (codigo == "processos") androidx.compose.foundation.BorderStroke(1.dp, Dourado) else null,
                 modifier = Modifier.escala(esc),
             ) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("{$codigo}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ClienteTexto,
+                    val cor = if (codigo == "processos") Color(0xFF8C6A3F) else ClienteTexto
+                    if (codigo == "processos") { Icon(Icons.Default.Storage, null, Modifier.size(13.dp), tint = cor); Spacer(Modifier.width(4.dp)) }
+                    Text("{$codigo}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cor,
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                     Spacer(Modifier.width(5.dp))
-                    Text(ROTULO_CODIGO[codigo].orEmpty(), fontSize = 11.sp, color = ClienteTexto.copy(alpha = 0.8f))
+                    Text(ROTULO_CODIGO[codigo].orEmpty(), fontSize = 11.sp, color = cor.copy(alpha = 0.8f))
                 }
             }
         }

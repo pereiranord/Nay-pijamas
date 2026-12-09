@@ -1,5 +1,7 @@
 package br.com.filtrooab.ui
 
+import androidx.compose.material.icons.filled.FolderCopy
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -100,8 +102,13 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
     val todos = vm.itens(arquivoId)
     val f = vm.filtro(arquivoId)
     val semStatus = remember(todos, f) { Filtragem.semStatus(todos, f) }
-    val lista = remember(semStatus, f.status, f.ordens, f.modoOrdem) {
+    val ordenada = remember(semStatus, f.status, f.ordens, f.modoOrdem) {
         Filtragem.ordenar(if (f.status.isEmpty()) semStatus else semStatus.filter { it.p.status in f.status }, f.ordens, f.modoOrdem)
+    }
+    // "Juntar mesmo CPF": uma ficha por pessoa (a primeira na ordem); os outros processos ficam dentro da ficha
+    val lista = remember(ordenada, f.juntarCpf) {
+        if (!f.juntarCpf) ordenada
+        else ordenada.distinctBy { it.p.cpfsCliente.firstOrNull() ?: "s${it.arquivoId}-${it.p.idx}" }
     }
     var abrirFiltros by remember { mutableStateOf(false) }
     var menuOrdem by remember { mutableStateOf(false) }
@@ -232,10 +239,15 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
             }
             items(lista, key = { "${it.arquivoId}-${it.p.idx}" }) { item ->
                 val chave = item.arquivoId to item.p.idx
+                val doCliente = vm.processosDoCliente(item.arquivoId, item.p)
                 androidx.compose.runtime.CompositionLocalProvider(
-                    LocalMsg provides br.com.filtrooab.core.DadosMensagem(processo = item.p, arquivo = vm.arquivo(item.arquivoId)),
+                    LocalMsg provides br.com.filtrooab.core.DadosMensagem(
+                        processo = item.p, arquivo = vm.arquivo(item.arquivoId), processosCliente = doCliente.map { it.p },
+                    ),
                 ) {
                 CartaoCliente(
+                    qtdProcessos = doCliente.size,
+                    valorTodos = doCliente.mapNotNull { it.p.valor }.sum(),
                     item = item,
                     mostrarTxt = arquivoId == null,
                     codigoTxt = if (arquivoId == null) vm.arquivo(item.arquivoId)?.codigo else null,
@@ -317,6 +329,8 @@ private fun BarraSelecao(vm: AppVM, selecao: SnapshotStateList<Pair<Int, Int>>, 
 @Composable
 private fun CartaoCliente(
     item: Item,
+    qtdProcessos: Int,
+    valorTodos: Double,
     mostrarTxt: Boolean,
     codigoTxt: String?,
     selecionado: Boolean,
@@ -368,6 +382,18 @@ private fun CartaoCliente(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(p.clienteNome, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (qtdProcessos > 1) {
+                    Spacer(Modifier.height(4.dp))
+                    Surface(color = Color(0xFFFFF0D6), shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, Dourado.copy(alpha = 0.6f))) {
+                        Row(Modifier.padding(horizontal = 9.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.FolderCopy, null, Modifier.size(13.dp), tint = Color(0xFF8C6A3F))
+                            Text(
+                                "  $qtdProcessos processos deste CPF · ${Conv.reaisCurto(valorTodos)}",
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8C6A3F),
+                            )
+                        }
+                    }
+                }
                 val extras = listOfNotNull(
                     p.idade?.let { "$it anos" },
                     p.renda?.let { "renda ${Conv.reais(it)}" } ?: "sem renda",

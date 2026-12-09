@@ -80,7 +80,7 @@ class CapturasTest {
     @Test fun detalhe() = tela("3_detalhe", Tela.Detalhe(1, 0))
     @Test fun ajustes() {
         val vm = vm()
-        vm.mudarConfig { br.com.filtrooab.core.Senha.criar(it, "2580").copy(mensagem = "Olá, {primeiro}! Sou {advogado}, sobre o processo {processo} ({valor}).") }
+        vm.mudarConfig { br.com.filtrooab.core.Senha.criar(it, "2580").copy(mensagem = "{saudacao}, {primeiro}! Sou {advogado}. Seus processos:\n{processos}") }
         vm.bloqueado = false
         vm.irPara(br.com.filtrooab.Aba.AJUSTES)
         regra.setContent { App(vm) }

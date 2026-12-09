@@ -76,6 +76,8 @@ data class DadosMensagem(
     val fone: String? = null,
     /** Hora usada para {saudacao} e {hoje} (null = agora). */
     val agora: java.time.LocalDateTime? = null,
+    /** Todos os processos da mesma pessoa (pelo CPF), começando pelo desta ficha. */
+    val processosCliente: List<Processo> = emptyList(),
 )
 
 /**
@@ -85,6 +87,9 @@ data class DadosMensagem(
 object MensagemPronta {
     /** código -> explicação (aparece nos Ajustes como botões para inserir). */
     val CODIGOS: List<Pair<String, String>> = listOf(
+        "processos" to "Processos múltiplos: todos os processos do cliente (número e valor)",
+        "qtdprocessos" to "Quantos processos o cliente tem",
+        "valortotal" to "Soma dos valores de todos os processos do cliente",
         "primeiro" to "Primeiro nome do cliente",
         "nome" to "Nome completo do cliente",
         "valor" to "Valor da causa",
@@ -130,6 +135,10 @@ object MensagemPronta {
         "ultimamovimentacao" to "movimentacao", "andamento" to "movimentacao",
         "ultimomovimento" to "ultimadata", "dataultimomovimento" to "ultimadata",
         "advogadodocliente" to "advcliente", "advogadosdocliente" to "advcliente",
+        "processosmultiplos" to "processos", "multiplos" to "processos", "todosprocessos" to "processos",
+        "todososprocessos" to "processos", "processosabertos" to "processos", "lista" to "processos",
+        "quantidade" to "qtdprocessos", "quantosprocessos" to "qtdprocessos", "numerodeprocessos" to "qtdprocessos",
+        "total" to "valortotal", "somatotal" to "valortotal", "valordosprocessos" to "valortotal",
     )
 
     fun valorDe(codigoEscrito: String, d: DadosMensagem): String? {
@@ -161,9 +170,38 @@ object MensagemPronta {
             "ultimadata" -> p?.dataUltMov?.let { Conv.dataTexto(it) }.orEmpty()
             "link" -> p?.link.orEmpty()
             "advcliente" -> p?.advogadosCliente?.joinToString(", ") { bonitoSeMaiusculo(it.nome) }.orEmpty()
+            "processos" -> listaProcessos(todos(d))
+            "qtdprocessos" -> todos(d).size.takeIf { it > 0 }?.toString().orEmpty()
+            "valortotal" -> todos(d).mapNotNull { it.valor }.takeIf { it.isNotEmpty() }?.sum()?.let { Conv.reais(it) }.orEmpty()
             else -> null // código desconhecido: deixa como foi escrito
         }
     }
+
+    private fun todos(d: DadosMensagem): List<Processo> =
+        d.processosCliente.ifEmpty { listOfNotNull(d.processo) }
+
+    fun romano(n: Int): String {
+        val v = listOf(1000 to "M", 900 to "CM", 500 to "D", 400 to "CD", 100 to "C", 90 to "XC",
+            50 to "L", 40 to "XL", 10 to "X", 9 to "IX", 5 to "V", 4 to "IV", 1 to "I")
+        var r = n; val sb = StringBuilder()
+        for ((k, s) in v) while (r >= k) { sb.append(s); r -= k }
+        return sb.toString()
+    }
+
+    /**
+     * Processos múltiplos:
+     * -----
+     * Processo: 0001234-56...
+     * Valor: R$ 15.000,00
+     * -----
+     * Processo II: ...
+     * Valor: ...
+     */
+    fun listaProcessos(ps: List<Processo>): String =
+        ps.mapIndexed { i, p ->
+            val nome = if (i == 0) "Processo" else "Processo ${romano(i + 1)}"
+            "-----\n$nome: ${p.numero.ifBlank { "sem número" }}\nValor: ${p.valor?.let { Conv.reais(it) } ?: "não informado"}"
+        }.joinToString("\n")
 
     /** A parte do polo ativo de quem é o nome/telefone (ou a primeira). */
     private fun cliente(d: DadosMensagem): Parte? {
