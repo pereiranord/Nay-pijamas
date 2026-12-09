@@ -78,6 +78,21 @@ class CapturasTest {
         regra.onRoot().captureRoboImage("capturas/6_lixeira.png")
     }
     @Test fun detalhe() = tela("3_detalhe", Tela.Detalhe(1, 0))
+    @Test fun mesmoCpf() {
+        val vm = AppVM(ApplicationProvider.getApplicationContext())
+        val txt = javaClass.classLoader!!.getResource("exemplo_ficticio.txt")!!.readText()
+            .replace("000.000.000-00", "529.982.247-25").replace("111.111.111-11", "529.982.247-25")
+        val r = TxtParser.parse(txt)
+        vm.arquivos.clear()
+        vm.arquivos += ArquivoTxt(1, "consulta.txt", importadoEm = 1765000000000, cabecalho = r.cabecalho, processos = r.processos)
+        vm.carregando = false
+        vm.abrirFicha(listOf(1 to 0, 1 to 2), 1 to 0)
+        regra.setContent { App(vm) }
+        regra.waitForIdle()
+        regra.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("Marcar todos", substring = true))
+        regra.waitForIdle()
+        regra.onRoot().captureRoboImage("capturas/11_mesmo_cpf.png")
+    }
     @Test fun ajustes() {
         val vm = vm()
         vm.mudarConfig { br.com.filtrooab.core.Senha.criar(it, "2580").copy(mensagem = "{saudacao}, {primeiro}! Sou {advogado}. Seus processos:\n{processos}") }
