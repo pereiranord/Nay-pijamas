@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import br.com.filtrooab.AppVM
 import br.com.filtrooab.Tela
@@ -89,7 +90,7 @@ class CapturasTest {
         vm.abrirFicha(listOf(1 to 0, 1 to 2), 1 to 0)
         regra.setContent { App(vm) }
         regra.waitForIdle()
-        regra.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("Marcar todos", substring = true))
+        regra.onAllNodes(androidx.compose.ui.test.hasText("Marcar todos", substring = true))[0].performScrollTo()
         regra.waitForIdle()
         regra.onRoot().captureRoboImage("capturas/11_mesmo_cpf.png")
     }
