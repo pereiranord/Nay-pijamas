@@ -78,6 +78,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.filtrooab.AppVM
+import br.com.filtrooab.Aba
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.horizontalScroll
 import br.com.filtrooab.Tela
 import br.com.filtrooab.core.Conv
 import br.com.filtrooab.core.Filtragem
@@ -317,8 +321,8 @@ private fun FichaConteudo(vm: AppVM, arquivoId: Int, idx: Int, filtro: br.com.fi
                 )
             }
 
-            // ---- ficha em texto, no formato do TXT ----
-            BlocoCopiarFicha(p.copy(nota = nota), arq, n++)
+            // ---- mensagem pronta (a mesma do WhatsApp), para copiar se o WhatsApp não abrir ----
+            BlocoMensagemPronta(vm, p, arq, doCliente.map { it.p }, n++)
             Spacer(Modifier.height(24.dp))
     }
 }
@@ -495,42 +499,76 @@ private fun BlocoTelefonesExtras(vm: AppVM, arquivoId: Int, idx: Int, p: br.com.
     }
 }
 
-/** A ficha inteira em texto, no mesmo formato do TXT, pronta para copiar. */
+/**
+ * A mensagem pronta dos Ajustes já preenchida com os dados desta ficha (e de todos os processos
+ * do mesmo CPF, em {processos}). Serve para copiar e colar onde quiser, mesmo se o WhatsApp não abrir.
+ */
 @Composable
-private fun BlocoCopiarFicha(p: br.com.filtrooab.core.Processo, arq: br.com.filtrooab.core.ArquivoTxt, ordem: Int) {
+private fun BlocoMensagemPronta(
+    vm: AppVM,
+    p: br.com.filtrooab.core.Processo,
+    arq: br.com.filtrooab.core.ArquivoTxt,
+    processosCliente: List<br.com.filtrooab.core.Processo>,
+    ordem: Int,
+) {
     val ctx = LocalContext.current
-    val texto = remember(p, arq) { br.com.filtrooab.core.FichaTexto.montar(p, arq) }
-    var aberto by remember { mutableStateOf(false) }
+    val modelo = vm.config.mensagem
+    val nomes = p.ativo.mapNotNull { it.nome?.takeIf(String::isNotBlank) }.distinct()
+    var escolhido by remember(p.numero) { mutableStateOf(0) }
+    val nome = nomes.getOrNull(escolhido)
+    val texto = remember(modelo, p, arq, processosCliente, nome) {
+        br.com.filtrooab.core.MensagemPronta.montar(
+            modelo,
+            br.com.filtrooab.core.DadosMensagem(
+                nome = nome, processo = p, arquivo = arq,
+                fone = p.telefones.firstOrNull(), processosCliente = processosCliente,
+            ),
+        )
+    }
     var copiado by remember { mutableStateOf(false) }
     LaunchedEffect(copiado) { if (copiado) { delay(1600); copiado = false } }
-    Bloco("Ficha em texto", ordem) {
-        Text(
-            "No mesmo formato do TXT, com telefones adicionados, situação e anotações.",
-            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Surface(
-            onClick = { aberto = !aberto },
-            color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth().animateContentSize(),
-        ) {
+    Bloco("Mensagem pronta", ordem) {
+        if (modelo.isBlank()) {
             Text(
-                texto, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp,
-                maxLines = if (aberto) Int.MAX_VALUE else 8,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.padding(10.dp),
+                "Você ainda não escreveu uma mensagem pronta. Crie a sua em Ajustes → WhatsApp " +
+                    "(dá para usar {primeiro}, {valor}, {processos} e outros códigos) e ela aparece aqui já preenchida.",
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            OutlinedButton(onClick = { vm.irPara(Aba.AJUSTES) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Criar mensagem em Ajustes")
+            }
+            return@Bloco
         }
         Text(
-            if (aberto) "Toque para recolher" else "Toque para ver tudo",
-            fontSize = 11.sp, color = MaterialTheme.colorScheme.primary,
+            "A mesma mensagem que vai para o WhatsApp, já com os dados desta ficha. " +
+                "Se o WhatsApp não abrir, copie e cole onde quiser.",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (nomes.size > 1) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                nomes.forEachIndexed { i, nm ->
+                    FilterChip(selected = i == escolhido, onClick = { escolhido = i }, label = { Text(nm.substringBefore(' ')) })
+                }
+            }
+        }
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(texto, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(12.dp))
+            }
+        }
         Button(
-            onClick = { copiar(ctx, "Ficha do cliente", texto); copiado = true },
+            onClick = { copiar(ctx, "Mensagem pronta", texto); copiado = true },
             modifier = Modifier.fillMaxWidth(),
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = if (copiado) Color(0xFF2E7D32) else Marinho),
         ) {
             IconeCopiar(copiado, Color.White, 18)
-            Text(if (copiado) "  Ficha copiada!" else "  Copiar ficha")
+            Text(if (copiado) "  Mensagem copiada!" else "  Copiar mensagem")
+        }
+        TextButton(onClick = { vm.irPara(Aba.AJUSTES) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Mudar o modelo em Ajustes", fontSize = 12.sp)
         }
     }
 }

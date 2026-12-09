@@ -3,7 +3,7 @@
 APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados nunca saem do aparelho
 (o backup na nuvem também está desligado).
 
-📦 APK pronto: [`apk/FiltroOAB-v2.0.apk`](apk/FiltroOAB-v2.0.apk) (Android 8 ou mais novo)
+📦 APK pronto: [`apk/FiltroOAB-v2.1.apk`](apk/FiltroOAB-v2.1.apk) (Android 8 ou mais novo)
 
 ## Como funciona
 - Ao importar, o app pergunta o **nome do advogado** daquele TXT (dá pra mudar depois pelo menu ⋮).
@@ -61,7 +61,7 @@ APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados 
 - **Deslizar para o lado** troca de ficha; as setas de cima também. A ordem fica fixa desde que a ficha foi aberta:
   mudar a situação (Já foi, Fechado...) não tira a ficha da sequência.
 - **Telefones na ficha**: adicionar números novos e marcar números do TXT como desatualizados.
-- **Copiar ficha**: a ficha inteira em texto, no mesmo formato do TXT (com telefones adicionados, situação e anotações).
+- **Mensagem pronta** no fim da ficha: a mensagem dos Ajustes já preenchida com os dados da ficha (e de todos os processos do mesmo CPF em `{processos}`), com botão **Copiar mensagem** — serve mesmo se o WhatsApp não abrir.
 - **Mesma pessoa por CPF**: a ficha mostra os outros processos do mesmo CPF (em qualquer TXT ativo).
   Processos na lixeira, TXT na lixeira e TXT arquivado **não entram**. Os que não passam no filtro da lista
   aparecem recolhidos como "fora do filtro" e não vão na mensagem.
@@ -69,6 +69,12 @@ APK nativo (Kotlin + Jetpack Compose). **Sem permissão de internet**: os dados 
 - **Mensagem pronta**: 25 códigos, incluindo `{processos}` (processos múltiplos: número e valor de cada processo do CPF),
   `{qtdprocessos}`, `{valortotal}`, `{saudacao}`, `{hoje}`, `{cpf}`, `{idade}`, `{renda}`, `{telefone}`, `{reu}`,
   `{movimentacao}`, `{ultimadata}`, `{link}`, `{advcliente}`.
+
+## v2.1
+
+- **Situação um de cada vez**: na lista, Todos / Não foi / Já foi / Retornar / Fechado / Descartado / Favoritos mostram só um grupo por vez (não misturam). No filtro avançado também; o filtro de exclusão continua aceitando vários.
+- **Mensagem pronta na ficha** (no lugar da "ficha em texto").
+- **Tutorial**: aparece sozinho no primeiro uso, passo a passo (o que é o TXT e o formato, importar, cada TXT separado, Início, lista, ficha, Clientes, Arquivados, Lixeira, Ajustes). Pode pular; em Ajustes → Sobre → "Ver tutorial de novo".
 
 ## Compilar
 Precisa de JDK 17+ e do Android SDK (platform 35). Para manter a mesma assinatura (e assim atualizar o app sem perder os dados),

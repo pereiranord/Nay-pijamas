@@ -84,6 +84,13 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     var errosSenha by mutableStateOf(0)
     var esperarAte by mutableStateOf(0L)
     var tamanhoDados by mutableStateOf(0L)
+    /** Tutorial aparece sozinho só até ser visto uma vez; Ajustes pode abrir de novo. */
+    var mostrarTutorial by mutableStateOf(!config.tutorialVisto)
+
+    fun fecharTutorial() {
+        mostrarTutorial = false
+        if (!config.tutorialVisto) mudarConfig { it.copy(tutorialVisto = true) }
+    }
 
     fun mudarConfig(f: (Config) -> Config) {
         val nova = f(config)
@@ -239,7 +246,8 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             val salvos = withContext(Dispatchers.IO) { repo.carregarFiltros() }
-            filtros.putAll(salvos)
+            // A situação agora é uma por vez: filtro antigo com várias marcadas volta para "Todos".
+            filtros.putAll(salvos.mapValues { (_, f) -> if (f.status.size > 1) f.copy(status = emptySet()) else f })
             val l = withContext(Dispatchers.IO) { repo.carregarTodos() }
             arquivos.addAll(l)
             carregando = false

@@ -32,6 +32,7 @@ data class Config(
     val whatsApp: AppWhats = AppWhats.AUTOMATICO,
     val mensagem: String = "",
     val tema: Tema = Tema.SISTEMA,
+    val tutorialVisto: Boolean = false,
 ) {
     val temSenha get() = senhaHash != null && senhaSal != null
 }

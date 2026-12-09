@@ -5,36 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class FichaTextoTest {
+class FichaTest {
     private val r = TxtParser.parse(javaClass.classLoader!!.getResource("exemplo_ficticio.txt")!!.readText())
-
-    @Test fun fichaVoltaIgualPeloLeitorDeTxt() {
-        val p0 = r.processos.first()
-        val p = p0.copy(
-            status = Status.CONTATADO, nota = "Ligou dia 05.\nPediu retorno.",
-            telefonesExtras = listOf("5511977776666"),
-            telefonesDesatualizados = listOf(p0.ativo.first().telefones.first()),
-        )
-        val arq = ArquivoTxt(1, "x.txt", advogadoInformado = "Dra. Ana", importadoEm = 0, cabecalho = r.cabecalho, processos = listOf(p))
-        val txt = FichaTexto.montar(p, arq)
-
-        assertTrue(txt.startsWith("PROCESSO: ${p.numero}"))
-        assertTrue(txt.contains("1. 📞 (11) 98888-0001 (desatualizado)"))
-        assertTrue(txt.contains("📞 (11) 97777-6666 (adicionado)"))
-        assertTrue(txt.contains("SITUACAO: Já foi"))
-        assertTrue(txt.contains("ORIGEM: TXT #001 · Dra. Ana"))
-        assertTrue(txt.contains("ANOTACOES:\nLigou dia 05.\nPediu retorno."))
-
-        // o texto copiado é um bloco de TXT válido: o próprio app lê de volta igual
-        val volta = TxtParser.parse(txt).processos.single()
-        assertEquals(p.numero, volta.numero)
-        assertEquals(p.valor, volta.valor)
-        assertEquals(p.tribunal, volta.tribunal)
-        assertEquals(p.ativo.map { it.nome }, volta.ativo.map { it.nome })
-        assertEquals(p.passivo.map { it.nome }, volta.passivo.map { it.nome })
-        assertEquals(p.advogadosCliente.map { it.nome }, volta.advogadosCliente.map { it.nome })
-        assertTrue("número adicionado volta como telefone", "5511977776666" in volta.telefones)
-    }
 
     @Test fun telefonesDesatualizadosEAdicionados() {
         val p0 = r.processos.first()

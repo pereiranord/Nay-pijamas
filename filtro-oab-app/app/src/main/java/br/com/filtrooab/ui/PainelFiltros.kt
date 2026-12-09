@@ -362,16 +362,27 @@ fun CamposFiltro(
         )
     }
 
-    Secao("Status")
+    // No filtro normal a situação é uma só por vez; no de exclusão dá para marcar várias.
+    val unico = mostrarOrdem
+    Secao(if (unico) "Situação (uma por vez)" else "Status")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Status.entries.forEach { s ->
             FilterChip(
-                selected = s in f.status,
-                onClick = { onMudar(f.copy(status = if (s in f.status) f.status - s else f.status + s)) },
+                selected = s in f.status && !(unico && f.favoritos),
+                onClick = {
+                    onMudar(
+                        if (unico) f.copy(status = if (f.status == setOf(s)) emptySet() else setOf(s), favoritos = false)
+                        else f.copy(status = if (s in f.status) f.status - s else f.status + s)
+                    )
+                },
                 label = { Text(s.rotulo) },
             )
         }
-        FilterChip(selected = f.favoritos, onClick = { onMudar(f.copy(favoritos = !f.favoritos)) }, label = { Text("★ Favoritos") })
+        FilterChip(
+            selected = f.favoritos,
+            onClick = { onMudar(if (unico) f.copy(favoritos = !f.favoritos, status = emptySet()) else f.copy(favoritos = !f.favoritos)) },
+            label = { Text("★ Favoritos") },
+        )
     }
 
     Secao("Valor da causa (R$)")

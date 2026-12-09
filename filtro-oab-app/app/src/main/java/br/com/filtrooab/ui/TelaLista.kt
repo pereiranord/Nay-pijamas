@@ -191,16 +191,16 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
             item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(
-                        selected = f.status.isEmpty(), onClick = { vm.setFiltro(arquivoId, f.copy(status = emptySet())) },
+                        selected = f.status.isEmpty() && !f.favoritos,
+                        onClick = { vm.setFiltro(arquivoId, f.copy(status = emptySet(), favoritos = false)) },
                         label = { Text("Todos ${semStatus.size}") },
                     )
                     Status.entries.forEach { s ->
                         val n = semStatus.count { it.p.status == s }
                         FilterChip(
-                            selected = s in f.status,
-                            onClick = {
-                                vm.setFiltro(arquivoId, f.copy(status = if (s in f.status) f.status - s else f.status + s))
-                            },
+                            // Um de cada vez: tocar num status mostra só ele (não mistura).
+                            selected = f.status == setOf(s) && !f.favoritos,
+                            onClick = { vm.setFiltro(arquivoId, f.copy(status = setOf(s), favoritos = false)) },
                             label = { Text("${s.rotulo} $n") },
                             leadingIcon = {
                                 Surface(color = s.color(), shape = RoundedCornerShape(50), modifier = Modifier.size(8.dp)) {}
@@ -209,7 +209,8 @@ fun TelaLista(vm: AppVM, arquivoId: Int?) {
                         )
                     }
                     FilterChip(
-                        selected = f.favoritos, onClick = { vm.setFiltro(arquivoId, f.copy(favoritos = !f.favoritos)) },
+                        selected = f.favoritos && f.status.isEmpty(),
+                        onClick = { vm.setFiltro(arquivoId, f.copy(status = emptySet(), favoritos = true)) },
                         label = { Text("Favoritos") },
                         leadingIcon = { Icon(Icons.Default.Star, null, Modifier.size(16.dp), tint = Dourado) },
                     )

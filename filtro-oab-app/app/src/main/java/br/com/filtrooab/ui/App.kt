@@ -125,6 +125,7 @@ fun App(vm: AppVM) {
 private fun Conteudo(vm: AppVM, importar: () -> Unit) {
     BackHandler(enabled = vm.pilha.size > 1) { vm.voltar() }
     val barra = vm.mostrarBarra
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         Box(
             Modifier.weight(1f).fillMaxWidth()
@@ -168,6 +169,14 @@ private fun Conteudo(vm: AppVM, importar: () -> Unit) {
     }
 
     vm.pendentes.firstOrNull()?.let { DialogoImportacao(it, vm) }
+
+    // Tutorial por cima de tudo (a senha já foi digitada; espera a importação pendente terminar).
+    AnimatedVisibility(
+        visible = vm.mostrarTutorial && vm.pendentes.isEmpty(),
+        enter = fadeIn(tween(250)) + scaleIn(tween(250), initialScale = 0.97f),
+        exit = fadeOut(tween(200)),
+    ) { Tutorial(onFechar = vm::fecharTutorial) }
+    }
 }
 
 private data class ItemBarra(val aba: Aba, val rotulo: String, val icone: ImageVector, val iconeSel: ImageVector)

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockReset
 import androidx.compose.material.icons.filled.NoEncryption
@@ -217,6 +218,10 @@ fun TelaAjustes(vm: AppVM) {
             item {
                 Entrada(4) {
                     Secao("Sobre", Icons.Default.Info) {
+                        Linha(Icons.Default.School, "Ver tutorial de novo", "Explica o TXT e cada parte do app, passo a passo") {
+                            TextButton(onClick = { vm.mostrarTutorial = true }) { Text("Abrir") }
+                        }
+                        Divisor()
                         Linha(Icons.Default.WifiOff, "Sem internet", "O app não tem permissão de internet: nenhum dado sai do celular.") {}
                         Divisor()
                         val versao = remember {

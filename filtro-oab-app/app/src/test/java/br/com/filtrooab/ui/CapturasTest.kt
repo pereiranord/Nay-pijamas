@@ -3,6 +3,8 @@ package br.com.filtrooab.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
@@ -31,6 +33,7 @@ class CapturasTest {
 
     private fun vm(): AppVM {
         val vm = AppVM(ApplicationProvider.getApplicationContext())
+        vm.mostrarTutorial = false
         val txt = javaClass.classLoader!!.getResource("exemplo_ficticio.txt")!!.readText()
         val r = TxtParser.parse(txt)
         val procs = r.processos.mapIndexed { i, p ->
@@ -81,6 +84,7 @@ class CapturasTest {
     @Test fun detalhe() = tela("3_detalhe", Tela.Detalhe(1, 0))
     @Test fun mesmoCpf() {
         val vm = AppVM(ApplicationProvider.getApplicationContext())
+        vm.mostrarTutorial = false
         val txt = javaClass.classLoader!!.getResource("exemplo_ficticio.txt")!!.readText()
             .replace("000.000.000-00", "529.982.247-25").replace("111.111.111-11", "529.982.247-25")
         val r = TxtParser.parse(txt)
@@ -93,6 +97,22 @@ class CapturasTest {
         regra.onAllNodes(androidx.compose.ui.test.hasText("Marcar todos", substring = true))[0].performScrollTo()
         regra.waitForIdle()
         regra.onRoot().captureRoboImage("capturas/11_mesmo_cpf.png")
+        regra.onAllNodes(androidx.compose.ui.test.hasText("Copiar mensagem", substring = true))[0].performScrollTo()
+        regra.waitForIdle()
+        regra.onRoot().captureRoboImage("capturas/12_mensagem_na_ficha.png")
+    }
+    @Test fun tutorial() {
+        val vm = vm()
+        vm.mostrarTutorial = true
+        regra.setContent { App(vm) }
+        regra.waitForIdle()
+        regra.onRoot().captureRoboImage("capturas/13_tutorial.png")
+        regra.onNodeWithText("Próximo").performClick()
+        regra.waitForIdle()
+        regra.onRoot().captureRoboImage("capturas/14_tutorial_txt.png")
+        regra.onNodeWithText("Pular").performClick()
+        regra.waitForIdle()
+        org.junit.Assert.assertTrue("fechou e não volta sozinho", vm.config.tutorialVisto && !vm.mostrarTutorial)
     }
     @Test fun ajustes() {
         val vm = vm()
