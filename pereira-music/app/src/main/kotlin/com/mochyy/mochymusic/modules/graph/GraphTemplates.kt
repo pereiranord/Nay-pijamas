@@ -8,6 +8,11 @@ object GraphTemplates {
     const val LocalOnlyId = "local_only"
     const val LosslessId = "lossless_first"
     const val LightId = "lightweight"
+    // pereira music: the local setup, everything that asks youtube, apple music or tidal unplugged, lyrics kept
+    const val PereiraLocalId = "pereira_local"
+    val PereiraOnlineSlots = setOf(Slot.Home, Slot.Search, Slot.Covers, Slot.Canvas, Slot.Info, Slot.Artist, Slot.Accounts, Slot.Share)
+
+    fun pereiraLocal(graph: AppGraph): AppGraph = graph.unplug(PereiraOnlineSlots).copy(template = PereiraLocalId)
     private const val PackPrefix = "pack:"
 
     fun packTemplateId(packId: String) = PackPrefix + packId
@@ -28,6 +33,7 @@ object GraphTemplates {
     class Pack(val id: String, val name: String, val modules: Set<String>)
 
     fun builtIn(current: AppGraph, inputs: Inputs): List<GraphTemplate> = buildList {
+        add(template(PereiraLocalId, pereiraLocal(current), emptyMap()))
         add(template(DefaultId, defaultGraph(current, inputs), defaultOrders(inputs)))
         add(template(LocalOnlyId, current.plugOnly(setOf(Slot.Looks, Slot.Fx)).copy(template = LocalOnlyId), emptyMap()))
         add(template(LosslessId, defaultGraph(current, inputs).copy(template = LosslessId), losslessOrders(inputs)))

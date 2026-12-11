@@ -59,6 +59,7 @@ internal fun PopupSheetState.showTemplateSheet(viewModel: AppManagerViewModel, o
 /** a template's name as people see it: mochy's own come from the strings, a pack's says whose setup it is */
 @Composable
 internal fun templateName(id: String, savedName: String? = null): String = when (id) {
+    GraphTemplates.PereiraLocalId -> stringResource(R.string.template_pereira_local)
     GraphTemplates.DefaultId -> stringResource(R.string.template_default)
     GraphTemplates.LocalOnlyId -> stringResource(R.string.template_local_only)
     GraphTemplates.LosslessId -> stringResource(R.string.template_lossless)

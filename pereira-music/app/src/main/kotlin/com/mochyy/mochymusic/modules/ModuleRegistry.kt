@@ -268,9 +268,11 @@ class ModuleRegistry @Inject constructor(
 
     // the first app graph comes from the settings people already had, once the modules it talks about are loaded
     private suspend fun firstGraph() {
-        if (!graphStore.needsFirstGraph()) return
-        runCatching { graphStore.setFirst(GraphMigration.build(context, SlotCandidates.installed(_entries.value))) }
-            .onFailure { Timber.w(it, "Couldn't build the first app graph") }
+        if (graphStore.needsFirstGraph()) {
+            runCatching { graphStore.setFirst(GraphMigration.build(context, SlotCandidates.installed(_entries.value))) }
+                .onFailure { Timber.w(it, "Couldn't build the first app graph") }
+        }
+        runCatching { graphStore.applyPereiraLocalOnce() }
     }
 
     // mochy essentials comes inside the app, so it goes in on the first start without anyone picking it

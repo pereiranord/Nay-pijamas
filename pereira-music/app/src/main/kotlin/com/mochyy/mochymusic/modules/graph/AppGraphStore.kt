@@ -61,6 +61,14 @@ class AppGraphStore @Inject constructor(
         save(previous)
     }
 
+    /** pereira music starts local: once per install the online slots are unplugged, people can plug them back in the app manager */
+    fun applyPereiraLocalOnce() = synchronized(this) {
+        if (prefs.getBoolean(PereiraLocalKey, false)) return@synchronized
+        val current = _graph.value ?: return@synchronized
+        save(GraphRules.sanitize(GraphTemplates.pereiraLocal(current)))
+        prefs.edit { putBoolean(PereiraLocalKey, true) }
+    }
+
     /** puts a template's graph in place, keeping which modules each slot has already offered a place to */
     fun apply(template: GraphTemplate) = edit(keepTemplate = true) { current ->
         GraphRules.upgrade(template.graph).copy(template = template.id, seen = current.seen)
@@ -132,6 +140,7 @@ class AppGraphStore @Inject constructor(
     private companion object {
         const val GraphKey = "app_graph"
         const val LayoutKey = "app_graph_layout"
+        const val PereiraLocalKey = "pereira_local_v1"
         const val TemplatesKey = "app_graph_templates"
         const val UndoSteps = 20
     }

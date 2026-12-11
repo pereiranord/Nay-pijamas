@@ -2,4 +2,5 @@
 <resources>
     <!-- credit to the app this one is forked from, keep it -->
     <string name="fork_credit" translatable="false">Pereira Music nasceu como um fork do Mochy Music, feito por realidkroo: github.com/realidkroo/mochy-music (GPL-3.0)</string>
+    <string name="template_pereira_local" translatable="false">Pereira local (só suas músicas, letras online)</string>
 </resources>
