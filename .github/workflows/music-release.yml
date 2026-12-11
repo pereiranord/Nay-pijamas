@@ -1,0 +1,36 @@
+# Gera o APK assinado e publica a release quando uma tag music-v* e enviada.
+# Precisa do segredo MUSIC_KEYSTORE_PASSWORD (Settings > Secrets > Actions).
+name: music-release
+
+on:
+  push:
+    tags: ["music-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: music
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: Testes
+        run: ./gradlew :core:test
+      - name: APK
+        env:
+          MUSIC_KEYSTORE_PASSWORD: ${{ secrets.MUSIC_KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$MUSIC_KEYSTORE_PASSWORD" || { echo "falta o segredo MUSIC_KEYSTORE_PASSWORD"; exit 1; }
+          ./gradlew :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "pereira-music-${GITHUB_REF_NAME#music-v}.apk"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: music/pereira-music-*.apk

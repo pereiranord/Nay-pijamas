@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- play arredondado dentro de um squircle, no espirito do icone dos prints -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M44,36 C44,32.5 47.8,30.4 50.8,32.2 L74,46.6 C76.9,48.4 76.9,52.6 74,54.4 L50.8,68.8 C47.8,70.6 44,68.5 44,65 Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="5"
+        android:pathData="M34,30 C34,24 38,22 44,22 L70,22 C80,22 86,28 86,38 L86,70 C86,80 80,86 70,86 L44,86 C38,86 34,84 34,78" />
+</vector>
