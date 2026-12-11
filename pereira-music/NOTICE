@@ -1,0 +1,15 @@
+Pereira Music
+=============
+
+Pereira Music is a personal, modified version of Mochy Music.
+
+Original project: Mochy Music by realidkroo
+https://github.com/realidkroo/mochy-music
+License: GNU GPL v3.0 (see LICENSE)
+
+Mochy is itself a fork of ViviMusic (github.com/vivizzz007/vivi-music),
+built on Metrolist (github.com/mostafaalagamy/Metrolist). Every project listed
+in README.md keeps its own credit.
+
+Changes in this version: app name and id, update source (pereiranord/Nay-pijamas
+releases), signing key. See the git history for the full list.
